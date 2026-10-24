@@ -15,7 +15,12 @@ import { verifyAndCompleteEnrollment, createPaymentOrder } from "../src/lib/paym
 import { ManualPaymentAdapter } from "../src/lib/payments/manual";
 import { createLiveClassRecord } from "../src/lib/live-classes";
 import { getCertificateById } from "../src/lib/certificates";
-import { processRefundRequest } from "../src/lib/admin";
+import {
+  processRefundRequest,
+  confirmAdminPayment,
+  getAdminFinancialSummary,
+  formatInstitutionalId,
+} from "../src/lib/admin";
 import { getInstructorRevenue, getInstructorPendingQuestions } from "../src/lib/instructor";
 import { initiateCheckoutAction } from "../src/app/checkout/actions";
 
@@ -378,6 +383,125 @@ async function run() {
     }
   } catch (err) {
     console.error("Checkout account creation test error:", err);
+  }
+
+  console.log("\nINSTITUTIONAL ID SYSTEM — standardized student & faculty identifiers");
+  const stuId = formatInstitutionalId("STUDENT", "usr_1234abcd", new Date("2026-05-10"));
+  assert(
+    stuId === "FB-STU-2026-ABCD",
+    "generates student ID matching FB-STU-YYYY-XXXX format",
+    `got ${stuId}`
+  );
+
+  const instId = formatInstitutionalId("INSTRUCTOR", "inst_5678wxyz", new Date("2026-01-01"));
+  assert(
+    instId === "FB-INST-2026-WXYZ",
+    "generates instructor ID matching FB-INST-YYYY-XXXX format",
+    `got ${instId}`
+  );
+
+  const admId = formatInstitutionalId("ADMIN", "adm_9999super", new Date("2026-02-14"));
+  assert(
+    admId === "FB-ADM-2026-UPER",
+    "generates admin ID matching FB-ADM-YYYY-XXXX format",
+    `got ${admId}`
+  );
+
+  console.log("\nADMIN SALES CONFIRMATION QUEUE — manual payment verification & immediate enrollment");
+  try {
+    const student = await prisma.user.findFirst({ where: { role: "STUDENT" } });
+    const admin = await prisma.user.findFirst({ where: { role: "ADMIN" } });
+    const testCourse = await prisma.course.findFirst({ where: { slug: "spoken-english-fluency-accelerator" } });
+
+    if (student && admin && testCourse) {
+      // Create a pending payment without an active enrollment
+      const pendingPayment = await prisma.payment.create({
+        data: {
+          userId: student.id,
+          courseId: testCourse.id,
+          amount: 2500,
+          currency: "BDT",
+          provider: "BKASH",
+          status: "PENDING",
+          transactionId: `trx_admin_confirm_${Date.now()}`,
+        },
+      });
+
+      const confirmRes = await confirmAdminPayment(pendingPayment.id, admin.id);
+      assert(confirmRes.success === true, "admin payment confirmation succeeds");
+      assert(Boolean(confirmRes.enrollmentId), "confirmation returns active enrollment ID");
+
+      const verifiedPayment = await prisma.payment.findUnique({
+        where: { id: pendingPayment.id },
+      });
+      assert(verifiedPayment?.status === "COMPLETED", "payment status transitions from PENDING to COMPLETED");
+      assert(verifiedPayment?.enrollmentId === confirmRes.enrollmentId, "payment links to confirmed enrollment record");
+
+      const activeEnrollment = await prisma.enrollment.findUnique({
+        where: { id: confirmRes.enrollmentId! },
+      });
+      assert(activeEnrollment?.status === "ACTIVE", "confirmed enrollment status is ACTIVE");
+      assert(activeEnrollment?.userId === student.id, "enrollment belongs to student");
+      assert(activeEnrollment?.courseId === testCourse.id, "enrollment links to purchased course");
+
+      // Verify audit trail
+      const auditEntry = await prisma.auditLog.findFirst({
+        where: {
+          action: "PAYMENT_CONFIRMED",
+          resourceId: pendingPayment.id,
+          userId: admin.id,
+        },
+      });
+      assert(auditEntry !== null, "writes PAYMENT_CONFIRMED event to immutable audit log");
+    }
+  } catch (err) {
+    console.error("Admin payment confirmation test error:", err);
+  }
+
+  console.log("\nUDEMY-STYLE FINANCIAL SUMMARY — 70% instructor pool & 30% institute operating margin");
+  try {
+    const financialSummary = await getAdminFinancialSummary();
+    assert(
+      typeof financialSummary.grossRevenueBDT === "number" && financialSummary.grossRevenueBDT >= 0,
+      "calculates gross platform revenue in BDT"
+    );
+    assert(
+      financialSummary.instructorPoolBDT === Math.round(financialSummary.grossRevenueBDT * 0.70),
+      "instructor pool exactly matches 70% of gross revenue",
+      `gross=${financialSummary.grossRevenueBDT}, pool=${financialSummary.instructorPoolBDT}`
+    );
+    assert(
+      financialSummary.instituteMarginBDT === financialSummary.grossRevenueBDT - financialSummary.instructorPoolBDT,
+      "institute margin exactly matches 30% retained platform revenue",
+      `margin=${financialSummary.instituteMarginBDT}`
+    );
+    assert(
+      typeof financialSummary.pendingReceivablesBDT === "number",
+      "aggregates pending receivables from unconfirmed payments"
+    );
+    assert(
+      Array.isArray(financialSummary.instructors),
+      "returns per-instructor honorarium breakdown list"
+    );
+
+    if (financialSummary.instructors.length > 0) {
+      const sample = financialSummary.instructors[0];
+      assert(
+        sample.institutionalId.startsWith("FB-INST-"),
+        "instructor breakdown includes formatted institutional ID",
+        `got ${sample.institutionalId}`
+      );
+      assert(
+        sample.instructorShareBDT === Math.round(sample.totalSalesBDT * 0.70),
+        "instructor personal share is 70% of their course sales"
+      );
+      assert(
+        sample.instituteMarginBDT === sample.totalSalesBDT - sample.instructorShareBDT,
+        "institute margin for instructor course is 30%"
+      );
+    }
+  } catch (err) {
+    console.error("Financial summary test error:", err);
   }
 
   console.log("\n=======================================================");

@@ -8,6 +8,7 @@ import {
   toggleUserActiveStatus,
   updateUserRole,
   processRefundRequest,
+  confirmAdminPayment,
 } from "@/lib/admin";
 
 export async function moderateCourseAction(
@@ -87,6 +88,27 @@ export async function processRefundAction(
     return { success: true, status: res.status };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Failed to process refund";
+    return { success: false, error: msg };
+  }
+}
+
+export async function confirmPaymentAction(paymentId: string) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "ADMIN") {
+    return { success: false, error: "Only platform administrators can confirm payments." };
+  }
+
+  try {
+    const res = await confirmAdminPayment(paymentId, user.id);
+    if (!res.success) {
+      return { success: false, error: res.error || "Failed to confirm payment" };
+    }
+    revalidatePath("/admin");
+    revalidatePath("/student");
+    revalidatePath("/courses");
+    return { success: true, paymentId: res.paymentId, enrollmentId: res.enrollmentId };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Failed to confirm payment";
     return { success: false, error: msg };
   }
 }

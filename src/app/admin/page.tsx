@@ -7,17 +7,21 @@ import {
   getAdminCourses,
   getAdminUsers,
   getAdminRefunds,
+  getAdminPayments,
+  getAdminFinancialSummary,
 } from "@/lib/admin";
 import AdminConsoleClient from "@/components/admin-console-client";
 
 export default async function AdminDashboardPage() {
   const user = await requireUser([Role.ADMIN]);
 
-  const [telemetry, courses, users, refunds] = await Promise.all([
+  const [telemetry, courses, users, refunds, payments, financialSummary] = await Promise.all([
     getAdminTelemetry(),
     getAdminCourses(),
     getAdminUsers(),
     getAdminRefunds(),
+    getAdminPayments(),
+    getAdminFinancialSummary(),
   ]);
 
   let auditLogs: Array<{
@@ -61,6 +65,8 @@ export default async function AdminDashboardPage() {
           initialCourses={courses}
           initialUsers={users}
           initialRefunds={refunds}
+          initialPayments={payments}
+          financialSummary={financialSummary}
           auditLogs={auditLogs}
         />
       </main>

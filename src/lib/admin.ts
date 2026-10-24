@@ -1,5 +1,15 @@
 import { prisma } from "@/lib/prisma";
-import { Role, CourseStatus, RefundStatus } from "@prisma/client";
+import {
+  Role,
+  CourseStatus,
+  RefundStatus,
+  PaymentProvider,
+  PaymentStatus,
+  EnrollmentStatus,
+} from "@prisma/client";
+import { formatInstitutionalId } from "@/lib/institutional-id";
+
+export { formatInstitutionalId };
 
 export interface AdminTelemetryData {
   totalUsers: number;
@@ -28,6 +38,7 @@ export interface AdminCourseItem {
 
 export interface AdminUserItem {
   id: string;
+  institutionalId: string;
   name: string;
   email: string;
   role: Role;
@@ -48,6 +59,45 @@ export interface AdminRefundItem {
   createdAt: string;
 }
 
+export interface AdminPaymentItem {
+  id: string;
+  studentName: string;
+  studentEmail: string;
+  studentInstitutionalId: string;
+  courseTitle: string;
+  courseSlug: string;
+  amount: number;
+  currency: string;
+  provider: PaymentProvider;
+  status: PaymentStatus;
+  transactionId: string | null;
+  paymentGatewayRef: string | null;
+  enrollmentId: string | null;
+  enrollmentStatus: EnrollmentStatus | null;
+  createdAt: string;
+}
+
+export interface InstructorHonorariumBreakdown {
+  instructorId: string;
+  instructorName: string;
+  instructorEmail: string;
+  institutionalId: string;
+  courseCount: number;
+  enrolledStudentsCount: number;
+  totalSalesBDT: number;
+  instructorShareBDT: number; // 70%
+  instituteMarginBDT: number; // 30%
+  payoutStatus: "READY" | "PROCESSING" | "PAID";
+}
+
+export interface AdminFinancialSummary {
+  grossRevenueBDT: number;
+  instructorPoolBDT: number; // 70%
+  instituteMarginBDT: number; // 30%
+  pendingReceivablesBDT: number;
+  instructors: InstructorHonorariumBreakdown[];
+}
+
 // In-memory fallback stores for offline/mock demonstration resilience
 const memoryCourseModeration = new Map<string, { status: CourseStatus; isPublished: boolean; feedback: string | null }>();
 const memoryUserStatus = new Map<string, { isActive: boolean; role: Role }>();
@@ -62,6 +112,43 @@ const memoryRefunds: AdminRefundItem[] = [
     status: "PENDING",
     adminNotes: null,
     createdAt: new Date(Date.now() - 1000 * 60 * 60 * 12).toISOString(),
+  },
+];
+
+const memoryPayments: AdminPaymentItem[] = [
+  {
+    id: "pay_manual_demo_01",
+    studentName: "Nafis Iqbal",
+    studentEmail: "nafis@gmail.com",
+    studentInstitutionalId: "FB-STU-2026-IQBL",
+    courseTitle: "Complete Spoken English & Fluency Accelerator",
+    courseSlug: "spoken-english-fluency-accelerator",
+    amount: 2500,
+    currency: "BDT",
+    provider: "BKASH",
+    status: "PENDING",
+    transactionId: "BK202610250101",
+    paymentGatewayRef: "TRX-DEMO-9901",
+    enrollmentId: null,
+    enrollmentStatus: null,
+    createdAt: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
+  },
+  {
+    id: "pay_manual_demo_02",
+    studentName: "Kamrul Hasan",
+    studentEmail: "kamrul@test.com",
+    studentInstitutionalId: "FB-STU-2026-KAS1",
+    courseTitle: "IELTS Academic Band 7.5+ Masterclass",
+    courseSlug: "ielts-academic-masterclass",
+    amount: 4500,
+    currency: "BDT",
+    provider: "NAGAD",
+    status: "COMPLETED",
+    transactionId: "NG8872019921",
+    paymentGatewayRef: "TRX-DEMO-9902",
+    enrollmentId: "enr_demo_02",
+    enrollmentStatus: "ACTIVE",
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 6).toISOString(),
   },
 ];
 
@@ -262,6 +349,7 @@ export async function getAdminUsers(): Promise<AdminUserItem[]> {
     if (users.length > 0) {
       return users.map((u) => ({
         id: u.id,
+        institutionalId: formatInstitutionalId(u.role, u.id, u.createdAt),
         name: u.name,
         email: u.email,
         role: u.role,
@@ -278,6 +366,7 @@ export async function getAdminUsers(): Promise<AdminUserItem[]> {
   const demoUsers: AdminUserItem[] = [
     {
       id: "usr_admin_01",
+      institutionalId: formatInstitutionalId("ADMIN", "usr_admin_01", new Date(Date.now() - 1000 * 60 * 60 * 24 * 30)),
       name: "Super Administrator",
       email: "admin@funbeesenglish.com",
       role: "ADMIN",
@@ -287,6 +376,7 @@ export async function getAdminUsers(): Promise<AdminUserItem[]> {
     },
     {
       id: "usr_inst_02",
+      institutionalId: formatInstitutionalId("INSTRUCTOR", "usr_inst_02", new Date(Date.now() - 1000 * 60 * 60 * 24 * 20)),
       name: "Sharmin Sultana",
       email: "sharmin@funbeesenglish.com",
       role: "INSTRUCTOR",
@@ -296,6 +386,7 @@ export async function getAdminUsers(): Promise<AdminUserItem[]> {
     },
     {
       id: "usr_stud_03",
+      institutionalId: formatInstitutionalId("STUDENT", "usr_stud_03", new Date(Date.now() - 1000 * 60 * 60 * 24 * 5)),
       name: "Rifat Hasan",
       email: "rifat@funbees.test",
       role: "STUDENT",
@@ -312,6 +403,7 @@ export async function getAdminUsers(): Promise<AdminUserItem[]> {
         ...u,
         isActive: override.isActive,
         role: override.role,
+        institutionalId: formatInstitutionalId(override.role, u.id, u.createdAt),
       };
     }
     return u;
@@ -488,4 +580,242 @@ export async function processRefundRequest(
     console.error("Refund decision write failed:", err);
     return { success: false, status: newStatus };
   }
+}
+
+export async function getAdminPayments(): Promise<AdminPaymentItem[]> {
+  try {
+    const payments = await prisma.payment.findMany({
+      include: {
+        user: true,
+        course: true,
+        enrollment: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+
+    if (payments.length > 0) {
+      return payments.map((p) => ({
+        id: p.id,
+        studentName: p.user.name,
+        studentEmail: p.user.email,
+        studentInstitutionalId: formatInstitutionalId(p.user.role, p.user.id, p.user.createdAt),
+        courseTitle: p.course.title,
+        courseSlug: p.course.slug,
+        amount: Number(p.amount),
+        currency: p.currency,
+        provider: p.provider,
+        status: p.status,
+        transactionId: p.transactionId,
+        paymentGatewayRef: p.paymentGatewayRef,
+        enrollmentId: p.enrollmentId,
+        enrollmentStatus: p.enrollment ? p.enrollment.status : null,
+        createdAt: p.createdAt.toISOString(),
+      }));
+    }
+  } catch (err) {
+    console.warn("getAdminPayments offline fallback:", err);
+  }
+
+  return memoryPayments;
+}
+
+export async function confirmAdminPayment(
+  paymentId: string,
+  adminId: string
+): Promise<{ success: boolean; paymentId: string; enrollmentId?: string; error?: string }> {
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const payment = await tx.payment.findUnique({
+        where: { id: paymentId },
+        include: { user: true, course: true },
+      });
+
+      if (!payment) {
+        throw new Error("Payment record not found");
+      }
+
+      // Upsert enrollment to ensure active access
+      const enrollment = await tx.enrollment.upsert({
+        where: {
+          userId_courseId: {
+            userId: payment.userId,
+            courseId: payment.courseId,
+          },
+        },
+        create: {
+          userId: payment.userId,
+          courseId: payment.courseId,
+          status: "ACTIVE",
+        },
+        update: {
+          status: "ACTIVE",
+        },
+      });
+
+      // Update payment record to COMPLETED and link enrollment
+      await tx.payment.update({
+        where: { id: paymentId },
+        data: {
+          status: "COMPLETED",
+          enrollmentId: enrollment.id,
+        },
+      });
+
+      // Write audit log
+      await tx.auditLog.create({
+        data: {
+          userId: adminId,
+          action: "PAYMENT_CONFIRMED",
+          resource: "PAYMENT",
+          resourceId: paymentId,
+          details: JSON.stringify({
+            userId: payment.userId,
+            courseId: payment.courseId,
+            enrollmentId: enrollment.id,
+            amount: Number(payment.amount),
+          }),
+        },
+      });
+
+      return { success: true, paymentId, enrollmentId: enrollment.id };
+    });
+
+    const memItem = memoryPayments.find((p) => p.id === paymentId);
+    if (memItem) {
+      memItem.status = "COMPLETED";
+      memItem.enrollmentStatus = "ACTIVE";
+      memItem.enrollmentId = result.enrollmentId;
+    }
+
+    return result;
+  } catch (err: unknown) {
+    // Check if in-memory fallback applies
+    const memIndex = memoryPayments.findIndex((p) => p.id === paymentId);
+    if (memIndex !== -1) {
+      memoryPayments[memIndex].status = "COMPLETED";
+      memoryPayments[memIndex].enrollmentStatus = "ACTIVE";
+      memoryPayments[memIndex].enrollmentId = `enr_${paymentId}`;
+      return { success: true, paymentId, enrollmentId: memoryPayments[memIndex].enrollmentId! };
+    }
+
+    console.error("confirmAdminPayment failed:", err);
+    return {
+      success: false,
+      paymentId,
+      error: err instanceof Error ? err.message : "Failed to confirm payment",
+    };
+  }
+}
+
+export async function getAdminFinancialSummary(): Promise<AdminFinancialSummary> {
+  try {
+    const [completedPayments, pendingPayments, instructors] = await Promise.all([
+      prisma.payment.findMany({
+        where: { status: "COMPLETED" },
+        include: {
+          course: {
+            select: {
+              id: true,
+              title: true,
+              instructorId: true,
+            },
+          },
+        },
+      }),
+      prisma.payment.findMany({
+        where: { status: "PENDING" },
+        select: { amount: true },
+      }),
+      prisma.user.findMany({
+        where: { role: "INSTRUCTOR" },
+        include: {
+          taughtCourses: {
+            include: {
+              _count: {
+                select: { enrollments: true },
+              },
+            },
+          },
+        },
+        orderBy: { name: "asc" },
+      }),
+    ]);
+
+    const grossRevenueBDT = completedPayments.reduce((acc, p) => acc + Number(p.amount), 0);
+    const instructorPoolBDT = Math.round(grossRevenueBDT * 0.70);
+    const instituteMarginBDT = grossRevenueBDT - instructorPoolBDT;
+    const pendingReceivablesBDT = pendingPayments.reduce((acc, p) => acc + Number(p.amount), 0);
+
+    const instructorBreakdowns: InstructorHonorariumBreakdown[] = instructors.map((inst) => {
+      const instructorCourseIds = new Set(inst.taughtCourses.map((c) => c.id));
+      const instPayments = completedPayments.filter((p) => p.course && instructorCourseIds.has(p.course.id));
+      const totalSalesBDT = instPayments.reduce((acc, p) => acc + Number(p.amount), 0);
+      const instructorShareBDT = Math.round(totalSalesBDT * 0.70);
+      const instMarginBDT = totalSalesBDT - instructorShareBDT;
+      const enrolledStudentsCount = inst.taughtCourses.reduce((acc, c) => acc + c._count.enrollments, 0);
+
+      return {
+        instructorId: inst.id,
+        instructorName: inst.name,
+        instructorEmail: inst.email,
+        institutionalId: formatInstitutionalId(inst.role, inst.id, inst.createdAt),
+        courseCount: inst.taughtCourses.length,
+        enrolledStudentsCount,
+        totalSalesBDT,
+        instructorShareBDT,
+        instituteMarginBDT: instMarginBDT,
+        payoutStatus: "READY",
+      };
+    });
+
+    return {
+      grossRevenueBDT,
+      instructorPoolBDT,
+      instituteMarginBDT,
+      pendingReceivablesBDT,
+      instructors: instructorBreakdowns,
+    };
+  } catch (err) {
+    console.warn("getAdminFinancialSummary fallback:", err);
+  }
+
+  // Fallback demo financial calculation
+  const fallbackGross = 245000;
+  const fallbackInstructorPool = Math.round(fallbackGross * 0.70);
+  const fallbackMargin = fallbackGross - fallbackInstructorPool;
+  const fallbackPending = 7000;
+
+  return {
+    grossRevenueBDT: fallbackGross,
+    instructorPoolBDT: fallbackInstructorPool,
+    instituteMarginBDT: fallbackMargin,
+    pendingReceivablesBDT: fallbackPending,
+    instructors: [
+      {
+        instructorId: "usr_inst_02",
+        instructorName: "Sharmin Sultana (IELTS 8.5)",
+        instructorEmail: "sharmin@funbeesenglish.com",
+        institutionalId: formatInstitutionalId("INSTRUCTOR", "usr_inst_02", new Date(2026, 0, 15)),
+        courseCount: 2,
+        enrolledStudentsCount: 54,
+        totalSalesBDT: 155000,
+        instructorShareBDT: Math.round(155000 * 0.70),
+        instituteMarginBDT: 155000 - Math.round(155000 * 0.70),
+        payoutStatus: "READY",
+      },
+      {
+        instructorId: "usr_inst_03",
+        instructorName: "Tanvir Ahmad (Cambridge Certified)",
+        instructorEmail: "tanvir@funbeesenglish.com",
+        institutionalId: formatInstitutionalId("INSTRUCTOR", "usr_inst_03", new Date(2026, 0, 10)),
+        courseCount: 3,
+        enrolledStudentsCount: 42,
+        totalSalesBDT: 90000,
+        instructorShareBDT: Math.round(90000 * 0.70),
+        instituteMarginBDT: 90000 - Math.round(90000 * 0.70),
+        payoutStatus: "READY",
+      },
+    ],
+  };
 }
