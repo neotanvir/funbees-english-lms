@@ -106,26 +106,93 @@ export async function createPaymentOrder(
   return { paymentId, result };
 }
 
+export interface EnrollmentVerificationOutcome extends PaymentVerificationResult {
+  provider?: PaymentProvider;
+}
+
 /**
  * Server-side verification and idempotent enrollment activation.
  * Enforces atomic database transaction.
+ *
+ * Every authorization decision for the checkout callback lives here, so there is
+ * a single place to audit. The caller supplies only the payment id and who is
+ * asking; it cannot choose the gateway, the amount, the course or the student.
+ *
+ * `allowManual` must stay false for anything a student can reach. The MANUAL
+ * adapter approves any non-empty transaction id by design (it models an admin
+ * confirming an offline bank transfer), so letting a self-service caller select
+ * it turns every pending payment into a free enrollment.
  */
 export async function verifyAndCompleteEnrollment(
   paymentId: string,
-  provider: PaymentProvider,
+  actingUserId: string,
   params: {
     transactionId?: string;
     gatewayRef?: string;
     rawPayload?: Record<string, unknown>;
+    allowManual?: boolean;
   }
-): Promise<PaymentVerificationResult> {
+): Promise<EnrollmentVerificationOutcome> {
+  // Load the payment first: the provider, the student and the course are read
+  // from the stored record, never from the caller. A lookup that fails or finds
+  // nothing denies the request rather than falling through.
+  let payment: { id: string; userId: string; provider: PaymentProvider; status: PaymentStatus } | null = null;
+  try {
+    payment = await prisma.payment.findUnique({
+      where: { id: paymentId },
+      select: { id: true, userId: true, provider: true, status: true },
+    });
+  } catch (err: unknown) {
+    console.error("Payment lookup failed during verification:", err);
+    return {
+      isVerified: false,
+      status: PaymentStatus.FAILED,
+      failureReason: "Payment record could not be read. No access has been granted.",
+    };
+  }
+
+  if (!payment) {
+    return {
+      isVerified: false,
+      status: PaymentStatus.FAILED,
+      failureReason: "Unknown payment reference.",
+    };
+  }
+
+  if (payment.userId !== actingUserId) {
+    console.warn(
+      `Rejected cross-account payment verification: payment=${paymentId} owner=${payment.userId} actor=${actingUserId}`
+    );
+    return {
+      isVerified: false,
+      provider: payment.provider,
+      status: PaymentStatus.FAILED,
+      failureReason: "This payment belongs to a different account.",
+    };
+  }
+
+  const provider = payment.provider;
+
+  if (provider === PaymentProvider.MANUAL && !params.allowManual) {
+    return {
+      isVerified: false,
+      provider,
+      status: PaymentStatus.PENDING,
+      failureReason:
+        "Offline bank transfers are confirmed by an administrator before access is granted.",
+    };
+  }
+
   const adapter = getPaymentAdapter(provider);
-  const verification = await adapter.verifyTransaction({
-    paymentId,
-    transactionId: params.transactionId,
-    gatewayRef: params.gatewayRef,
-    rawPayload: params.rawPayload,
-  });
+  const verification: EnrollmentVerificationOutcome = {
+    ...(await adapter.verifyTransaction({
+      paymentId,
+      transactionId: params.transactionId,
+      gatewayRef: params.gatewayRef,
+      rawPayload: params.rawPayload,
+    })),
+    provider,
+  };
 
   if (!verification.isVerified || verification.status !== PaymentStatus.COMPLETED) {
     try {
@@ -201,7 +268,17 @@ export async function verifyAndCompleteEnrollment(
       });
     });
   } catch (err: unknown) {
+    // The gateway approved the charge but the enrollment did not persist.
+    // Report failure: claiming success here would show "Enrollment Confirmed"
+    // for a student who has no enrollment row.
     console.error("Enrollment transaction failed:", err);
+    return {
+      ...verification,
+      isVerified: false,
+      status: PaymentStatus.PENDING,
+      failureReason:
+        "Payment was accepted but enrollment could not be activated. Our team has been notified.",
+    };
   }
 
   return verification;

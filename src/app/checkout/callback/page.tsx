@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { PaymentProvider } from "@prisma/client";
+import { redirect } from "next/navigation";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { verifyAndCompleteEnrollment } from "@/lib/payments";
+import { getCurrentUser } from "@/lib/auth/server";
 import { CheckCircle2, AlertCircle, ArrowRight, BookOpen } from "lucide-react";
 
 export default async function CheckoutCallbackPage({
@@ -16,26 +17,49 @@ export default async function CheckoutCallbackPage({
   }>;
 }) {
   const params = await searchParams;
-  const provider = (params.provider as PaymentProvider) || PaymentProvider.BKASH;
-  const paymentId = params.paymentId || "order_ref_demo";
-  const trxId = params.trxId || `TRX_${provider}_${Date.now()}`;
 
-  // Execute server-side transaction verification and enrollment activation
-  let verificationSuccess = true;
-  let statusMessage = "Transaction Completed & Verified";
-
-  try {
-    const result = await verifyAndCompleteEnrollment(paymentId, provider, {
-      transactionId: trxId,
-      gatewayRef: `GW_${provider}_${Date.now()}`,
-    });
-    verificationSuccess = result.isVerified;
-    if (!verificationSuccess) {
-      statusMessage = result.failureReason || "Transaction verification failed";
-    }
-  } catch (err: unknown) {
-    console.error("Verification processing error:", err);
+  // This page activates a paid enrollment, so it is never anonymous.
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/auth/login");
   }
+
+  // Only the payment reference and the gateway's transaction id are taken from
+  // the URL. The provider, the student and the course are read from the stored
+  // payment record inside verifyAndCompleteEnrollment, which also checks that
+  // this payment belongs to the signed-in account. A `provider` query parameter
+  // is deliberately ignored: honouring it let a caller route any pending payment
+  // through the always-approve MANUAL adapter and enroll for free.
+  const paymentId = params.paymentId?.trim();
+  const trxId = params.trxId?.trim();
+
+  // Start from "not verified" so that any path which fails to prove success
+  // lands on the failure screen.
+  let verificationSuccess = false;
+  let statusMessage = "Transaction verification failed";
+  let verifiedProvider = "";
+
+  if (!paymentId) {
+    statusMessage = "Missing payment reference";
+  } else {
+    try {
+      const result = await verifyAndCompleteEnrollment(paymentId, user.id, {
+        transactionId: trxId,
+      });
+      verificationSuccess = result.isVerified;
+      verifiedProvider = result.provider ?? "";
+      if (verificationSuccess) {
+        statusMessage = "Transaction Completed & Verified";
+      } else {
+        statusMessage = result.failureReason || "Transaction verification failed";
+      }
+    } catch (err: unknown) {
+      console.error("Verification processing error:", err);
+      statusMessage = "Verification could not be completed. No access has been granted.";
+    }
+  }
+
+  const provider = verifiedProvider || "—";
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50">
@@ -67,7 +91,7 @@ export default async function CheckoutCallbackPage({
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400">Transaction ID:</span>
-                  <span className="font-mono font-semibold text-slate-800">{trxId}</span>
+                  <span className="font-mono font-semibold text-slate-800">{trxId || "—"}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400">Payment Gateway:</span>

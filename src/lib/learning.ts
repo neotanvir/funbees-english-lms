@@ -159,10 +159,10 @@ export async function getLessonData(
           hasAccess = true;
           accessReason = "INSTRUCTOR";
         }
-      } catch {
-        // Fallback for demo
-        hasAccess = true;
-        accessReason = "INSTRUCTOR";
+      } catch (err: unknown) {
+        // Fail closed. Granting access here handed every instructor full access
+        // to every course whenever this query failed.
+        console.error("Instructor ownership check failed; denying access:", err);
       }
     }
 
@@ -181,12 +181,10 @@ export async function getLessonData(
           hasAccess = true;
           accessReason = "ENROLLED";
         }
-      } catch {
-        // Demo mock fallback: consider student enrolled if course is spoken-english-fluency-accelerator
-        if (course.slug === "spoken-english-fluency-accelerator") {
-          hasAccess = true;
-          accessReason = "ENROLLED";
-        }
+      } catch (err: unknown) {
+        // Fail closed. The previous branch granted paid course access to any
+        // signed-in user whenever this lookup failed.
+        console.error("Enrollment check failed; denying access:", err);
       }
     }
   }
