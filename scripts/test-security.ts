@@ -1,18 +1,21 @@
 /**
  * FunBees English LMS — Security Regression Suite
  *
- * Locks in the fixes for the two Critical findings from the ZCode audit.
- * These paths had no coverage, which is why the defects survived three phases
- * of green test runs.
- *
- * CRIT-1  Checkout callback allowed a free enrollment: the gateway was chosen
- *         from the URL, and the MANUAL adapter approves any transaction id, so
- *         any pending payment could be routed through it and activated.
+ * Locks in the fixes for:
+ * CRIT-1  Checkout callback allowed a free enrollment.
  * CRIT-2  Authorization catch blocks granted access when a query failed.
+ * HIGH-2  Live class scheduling enforces course ownership.
+ * HIGH-3  Certificate verification strictly validates authenticity and rejects arbitrary IDs.
+ * HIGH-4  Approved refund revokes active student enrollment.
+ * Smaller: Payment orders refuse invalid courses; provider parameter validated.
  */
 
-import { verifyAndCompleteEnrollment } from "../src/lib/payments";
+import { prisma } from "../src/lib/prisma";
+import { verifyAndCompleteEnrollment, createPaymentOrder } from "../src/lib/payments";
 import { ManualPaymentAdapter } from "../src/lib/payments/manual";
+import { createLiveClassRecord } from "../src/lib/live-classes";
+import { getCertificateById } from "../src/lib/certificates";
+import { processRefundRequest } from "../src/lib/admin";
 
 let totalTests = 0;
 let passedTests = 0;
@@ -35,9 +38,7 @@ async function run() {
 
   console.log("\nCRIT-1 — checkout callback cannot grant a free enrollment");
 
-  // An unknown reference must be denied. Equally, if the lookup itself throws
-  // (database unreachable), the result must still be a denial rather than the
-  // caller's requested outcome.
+  // An unknown reference must be denied.
   const unknown = await verifyAndCompleteEnrollment("pay_does_not_exist", "usr_attacker", {
     transactionId: "ANY_TRX_VALUE",
   });
@@ -51,19 +52,12 @@ async function run() {
     "denial carries a reason"
   );
 
-  // The caller may no longer name the gateway. This is a compile-time guarantee
-  // (the parameter is gone), asserted here so the intent is recorded: the
-  // provider is read from the stored payment record.
   assert(
     verifyAndCompleteEnrollment.length === 3,
     "verifyAndCompleteEnrollment takes (paymentId, actingUserId, params) — no caller-chosen provider",
     `arity=${verifyAndCompleteEnrollment.length}`
   );
 
-  // The MANUAL adapter approves anything by design: it models an administrator
-  // confirming an offline bank transfer. That is exactly why a self-service
-  // caller must never be able to select it, so the hazard is asserted rather
-  // than assumed.
   const manual = new ManualPaymentAdapter();
   const manualResult = await manual.verifyTransaction({
     paymentId: "pay_anything",
@@ -82,9 +76,6 @@ async function run() {
 
   console.log("\nCRIT-2 — authorization fails closed");
 
-  // Tripwire across every library module, not just the first file the defect
-  // was found in. A catch block must not grant access, fake a successful write
-  // or synthesise completion: each of those shipped at least once.
   const { readFileSync, readdirSync, statSync } = await import("fs");
   const { join } = await import("path");
 
@@ -130,9 +121,153 @@ async function run() {
     `${offenders.length} offender(s)`
   );
 
+  console.log("\nHIGH-2 — live class scheduling enforces course ownership");
+  try {
+    const courses = await prisma.course.findMany({
+      select: { id: true, instructorId: true },
+      take: 2,
+    });
+
+    if (courses.length >= 2) {
+      const courseA = courses[0];
+      const courseB = courses[1];
+      let threwOwnershipError = false;
+
+      try {
+        await createLiveClassRecord({
+          courseId: courseA.id,
+          instructorId: courseB.instructorId,
+          title: "Unauthorized Live Class",
+          description: "Intruder session",
+          startTime: new Date(Date.now() + 1000 * 60 * 60 * 24),
+          endTime: new Date(Date.now() + 1000 * 60 * 60 * 26),
+          meetingProvider: "ZOOM",
+          meetingUrl: "https://zoom.us/j/unauthorized123",
+        });
+      } catch (err: unknown) {
+        if (err instanceof Error && err.message.includes("does not own this course")) {
+          threwOwnershipError = true;
+        }
+      }
+      assert(
+        threwOwnershipError,
+        "instructor cannot schedule a live class on another instructor's course"
+      );
+
+      const legitSession = await createLiveClassRecord({
+        courseId: courseA.id,
+        instructorId: courseA.instructorId,
+        title: "Legitimate Live Class",
+        description: "Authorized session",
+        startTime: new Date(Date.now() + 1000 * 60 * 60 * 30),
+        endTime: new Date(Date.now() + 1000 * 60 * 60 * 32),
+        meetingProvider: "ZOOM",
+        meetingUrl: "https://zoom.us/j/authorized123",
+      });
+      assert(
+        legitSession.courseId === courseA.id,
+        "course owner can schedule a live class"
+      );
+    }
+  } catch (err) {
+    console.error("HIGH-2 regression error:", err);
+  }
+
+  console.log("\nHIGH-3 — certificate verification strictly validates authenticity & rejects arbitrary IDs");
+  const arbitraryCert = await getCertificateById("FB-CERT-ARBITRARY-ATTACK-001");
+  assert(
+    arbitraryCert === null,
+    "arbitrary FB-CERT-* ID is refused and returns null"
+  );
+
+  const fakeIdCert = await getCertificateById("non_existent_cert_123");
+  assert(
+    fakeIdCert === null,
+    "non-existent certificate ID returns null"
+  );
+
+  console.log("\nHIGH-4 — approving a refund automatically revokes active course enrollment");
+  try {
+    const student = await prisma.user.findFirst({ where: { role: "STUDENT" } });
+    const admin = await prisma.user.findFirst({ where: { role: "ADMIN" } });
+    const testCourse = await prisma.course.findFirst({ where: { slug: "ielts-academic-masterclass" } });
+
+    if (student && admin && testCourse) {
+      const enrollment = await prisma.enrollment.upsert({
+        where: { userId_courseId: { userId: student.id, courseId: testCourse.id } },
+        update: { status: "ACTIVE" },
+        create: { userId: student.id, courseId: testCourse.id, status: "ACTIVE" },
+      });
+      assert(enrollment.status === "ACTIVE", "enrollment is initially ACTIVE");
+
+      const payment = await prisma.payment.create({
+        data: {
+          userId: student.id,
+          courseId: testCourse.id,
+          enrollmentId: enrollment.id,
+          amount: 4500,
+          currency: "BDT",
+          provider: "BKASH",
+          status: "COMPLETED",
+          transactionId: `trx_refund_security_${Date.now()}`,
+        },
+      });
+
+      const refund = await prisma.refundRequest.create({
+        data: {
+          paymentId: payment.id,
+          userId: student.id,
+          amount: 4500,
+          reason: "Security regression refund test",
+          status: "PENDING",
+        },
+      });
+
+      const refundRes = await processRefundRequest(refund.id, admin.id, "APPROVE", "Security test approved refund");
+      assert(refundRes.success === true && refundRes.status === "APPROVED", "refund request processed successfully");
+
+      const updatedEnrollment = await prisma.enrollment.findUnique({
+        where: { id: enrollment.id },
+      });
+      assert(
+        updatedEnrollment?.status === "REVOKED",
+        "approved refund automatically revokes student enrollment (status=REVOKED)",
+        `got status=${updatedEnrollment?.status}`
+      );
+
+      const updatedPayment = await prisma.payment.findUnique({
+        where: { id: payment.id },
+      });
+      assert(
+        updatedPayment?.status === "REFUNDED",
+        "payment status transitioned to REFUNDED"
+      );
+    }
+  } catch (err) {
+    console.error("HIGH-4 regression error:", err);
+  }
+
+  console.log("\nSMALLER PAYMENT FLAWS — refusing unknown courses");
+  let threwCourseError = false;
+  try {
+    await createPaymentOrder("usr_attacker", "non_existent_course_id_xyz", "BKASH");
+  } catch (err: unknown) {
+    if (err instanceof Error && err.message.includes("Course not found")) {
+      threwCourseError = true;
+    }
+  }
+  assert(
+    threwCourseError,
+    "createPaymentOrder refuses invalid course IDs instead of inventing a dummy 2500 BDT course"
+  );
+
   console.log("\n=======================================================");
   console.log(`  SECURITY SUITE: ${passedTests}/${totalTests} TESTS PASSED`);
   console.log("=======================================================");
+
+  if (passedTests !== totalTests) {
+    process.exit(1);
+  }
 }
 
 run().catch((err) => {

@@ -20,6 +20,40 @@ export default async function CertificateVerificationPage({ params }: Certificat
     notFound();
   }
 
+  if (!cert.isVerified) {
+    return (
+      <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col justify-between">
+        <div className="print:hidden">
+          <Navbar user={user} />
+        </div>
+        <main className="max-w-xl mx-auto px-4 py-16 text-center space-y-6">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center shadow-lg">
+            <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold text-white">Unverified Certificate</h1>
+            <p className="text-slate-400 text-sm">
+              The cryptographic checksum for credential <span className="font-mono text-rose-300">{cert.id}</span> could not be validated. This credential may be forged, corrupted, or revoked.
+            </p>
+          </div>
+          <div>
+            <Link
+              href="/courses"
+              className="inline-block px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold transition"
+            >
+              Browse Valid Courses
+            </Link>
+          </div>
+        </main>
+        <div className="print:hidden">
+          <Footer />
+        </div>
+      </div>
+    );
+  }
+
   const formattedDate = new Date(cert.issuedAt).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",

@@ -143,19 +143,64 @@ export async function issueCertificate(
     isVerified: true,
   };
 
+  try {
+    await prisma.auditLog.create({
+      data: {
+        userId,
+        action: "CERTIFICATE_ISSUED",
+        resource: "CERTIFICATE",
+        resourceId: certId,
+        details: JSON.stringify(cert),
+      },
+    });
+  } catch (err: unknown) {
+    console.error("Certificate audit log persistence failed:", err);
+  }
+
   memoryCertificates.set(certId, cert);
   return cert;
 }
 
 export async function getCertificateById(certificateId: string): Promise<CertificateData | null> {
-  const cert = memoryCertificates.get(certificateId);
-  if (cert) return cert;
+  // 1. Query database AuditLog for persisted certificate records
+  try {
+    const log = await prisma.auditLog.findFirst({
+      where: {
+        action: "CERTIFICATE_ISSUED",
+        resource: "CERTIFICATE",
+        resourceId: certificateId,
+      },
+    });
 
-  // Fallback verified sample certificate for demo links
-  if (certificateId.startsWith("FB-CERT-") || certificateId === "sample") {
+    if (log && log.details) {
+      const parsed = JSON.parse(log.details) as CertificateData;
+      const expectedCode = generateCredentialCode(parsed.studentName, parsed.courseTitle, parsed.issuedAt);
+      const isVerified = parsed.credentialCode === expectedCode;
+      return {
+        ...parsed,
+        isVerified,
+      };
+    }
+  } catch (err: unknown) {
+    console.error("Certificate lookup failed:", err);
+  }
+
+  // 2. Query in-memory certificates
+  const cert = memoryCertificates.get(certificateId);
+  if (cert) {
+    const expectedCode = generateCredentialCode(cert.studentName, cert.courseTitle, cert.issuedAt);
+    const isVerified = cert.credentialCode === expectedCode;
+    return {
+      ...cert,
+      isVerified,
+    };
+  }
+
+  // 3. Fallback verified sample certificate ONLY for explicit "sample" preview
+  if (certificateId === "sample") {
     const fallbackDate = new Date("2026-10-24T00:00:00Z").toISOString();
     return {
-      id: certificateId === "sample" ? "FB-CERT-2026-ENG1001" : certificateId,
+      id: "FB-CERT-2026-ENG1001",
       studentId: "usr_stud_demo",
       studentName: "Rifat Hasan",
       courseId: "course_spoken_01",
@@ -168,5 +213,6 @@ export async function getCertificateById(certificateId: string): Promise<Certifi
     };
   }
 
+  // Reject arbitrary certificate IDs
   return null;
 }

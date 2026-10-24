@@ -131,9 +131,8 @@ export async function getLessonData(
     });
   });
 
-  const currentIndex = allLessons.findIndex((l) => l.id === lessonId);
-  // Default to first lesson if not found or requested
-  const targetIndex = currentIndex >= 0 ? currentIndex : 0;
+  const targetIndex = lessonId ? allLessons.findIndex((l) => l.id === lessonId) : 0;
+  if (targetIndex < 0) return null;
   const currentLessonMeta = allLessons[targetIndex];
   if (!currentLessonMeta) return null;
 

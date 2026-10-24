@@ -149,7 +149,34 @@ export async function createLiveClassRecord(params: {
     throw new Error("Meeting URL must be a valid secure HTTPS link");
   }
 
+  // Verify course ownership & actor authorization when database is available
+  let isDbOnline = true;
+  let course: { id: string; instructorId: string } | null = null;
+  let actor: { id: string; role: string } | null = null;
+
   try {
+    course = await prisma.course.findUnique({
+      where: { id: params.courseId },
+      select: { id: true, instructorId: true },
+    });
+    if (course) {
+      actor = await prisma.user.findUnique({
+        where: { id: params.instructorId },
+        select: { id: true, role: true },
+      });
+    }
+  } catch {
+    isDbOnline = false;
+  }
+
+  if (isDbOnline) {
+    if (!course) {
+      throw new Error("Course not found");
+    }
+    if (actor?.role !== "ADMIN" && course.instructorId !== params.instructorId) {
+      throw new Error("Unauthorized: Instructor does not own this course");
+    }
+
     const created = await prisma.liveClass.create({
       data: {
         courseId: params.courseId,
@@ -182,23 +209,23 @@ export async function createLiveClassRecord(params: {
       status: created.status as LiveClassItem["status"],
       isEnrolled: true,
     };
-  } catch {
-    // Save to memory store for offline testing
-    const fallbackItem: LiveClassItem = {
-      id: `live_dyn_${Date.now()}`,
-      courseId: params.courseId,
-      courseTitle: "Spoken English & Fluency Accelerator",
-      instructorName: "Instructor Session",
-      title: params.title,
-      description: params.description,
-      startTime: params.startTime.toISOString(),
-      endTime: params.endTime.toISOString(),
-      meetingProvider: params.meetingProvider,
-      meetingUrl: params.meetingUrl,
-      status: "SCHEDULED",
-      isEnrolled: true,
-    };
-    memoryLiveClasses.push(fallbackItem);
-    return fallbackItem;
   }
+
+  // Offline fallback if database is completely offline
+  const fallbackItem: LiveClassItem = {
+    id: `live_dyn_${Date.now()}`,
+    courseId: params.courseId,
+    courseTitle: "Spoken English & Fluency Accelerator",
+    instructorName: "Instructor Session",
+    title: params.title,
+    description: params.description,
+    startTime: params.startTime.toISOString(),
+    endTime: params.endTime.toISOString(),
+    meetingProvider: params.meetingProvider,
+    meetingUrl: params.meetingUrl,
+    status: "SCHEDULED",
+    isEnrolled: true,
+  };
+  memoryLiveClasses.push(fallbackItem);
+  return fallbackItem;
 }

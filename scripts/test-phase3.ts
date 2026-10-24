@@ -9,6 +9,7 @@
  * 6. Cryptographic Certificate Issuance & Public Credential Verification
  */
 
+import { prisma } from "../src/lib/prisma";
 import {
   getAdminTelemetry,
   getAdminCourses,
@@ -49,7 +50,7 @@ async function runPhase3Tests() {
   console.log("  FUNBEES ENGLISH LMS — PHASE 3 AUTOMATED TEST SUITE");
   console.log("=======================================================\n");
 
-  const mockAdminUser: AuthUser = {
+  let adminUser: AuthUser = {
     id: "usr_admin_master",
     name: "Master Admin",
     email: "admin@funbees.test",
@@ -58,14 +59,59 @@ async function runPhase3Tests() {
     isActive: true,
   };
 
-  const mockStudentUser: AuthUser = {
+  let studentUser: AuthUser = {
     id: "usr_student_test",
-    name: "Tanzim Ahmed",
-    email: "tanzim@funbees.test",
+    name: "Demo Student",
+    email: "student@funbees.test",
     role: "STUDENT",
     tokenVersion: 0,
     isActive: true,
   };
+
+  if (dbUp) {
+    const dbAdmin = await prisma.user.findUnique({ where: { email: "admin@funbees.test" } });
+    if (dbAdmin) {
+      adminUser = {
+        id: dbAdmin.id,
+        name: dbAdmin.name,
+        email: dbAdmin.email,
+        role: dbAdmin.role,
+        tokenVersion: dbAdmin.tokenVersion,
+        isActive: dbAdmin.isActive,
+      };
+    }
+
+    const dbStudent = await prisma.user.findUnique({ where: { email: "student@funbees.test" } });
+    if (dbStudent) {
+      studentUser = {
+        id: dbStudent.id,
+        name: dbStudent.name,
+        email: dbStudent.email,
+        role: dbStudent.role,
+        tokenVersion: dbStudent.tokenVersion,
+        isActive: dbStudent.isActive,
+      };
+    }
+
+    // Ensure at least one completed payment exists for telemetry financial calculation
+    const completedCount = await prisma.payment.count({ where: { status: "COMPLETED" } });
+    if (completedCount === 0) {
+      const initialCourse = await prisma.course.findFirst();
+      if (initialCourse) {
+        await prisma.payment.create({
+          data: {
+            userId: studentUser.id,
+            courseId: initialCourse.id,
+            amount: 2500,
+            currency: "BDT",
+            provider: "BKASH",
+            status: "COMPLETED",
+            transactionId: `trx_init_telemetry_${Date.now()}`,
+          },
+        });
+      }
+    }
+  }
 
   // -----------------------------------------------------------------
   // 1. ADMIN TELEMETRY & REVENUE AGGREGATION
@@ -86,20 +132,27 @@ async function runPhase3Tests() {
   const courses = await getAdminCourses();
   assert(courses.length >= 2, "Admin course list returns platform courses");
 
+  const targetCourseId = courses[0].id;
+
   // Approve course
-  const approveRes = await moderateCourse("course_mod_review_03", mockAdminUser.id, "APPROVE");
+  const approveRes = await moderateCourse(targetCourseId, adminUser.id, "APPROVE");
   assert(approveRes.success === dbUp, dbUp ? "Course approval action succeeds" : "Course approval refuses instead of faking success with no database");
   assert(approveRes.status === "PUBLISHED", "Course status updated to PUBLISHED");
 
   // Reject course with feedback
   const rejectRes = await moderateCourse(
-    "course_mod_review_03",
-    mockAdminUser.id,
+    targetCourseId,
+    adminUser.id,
     "REJECT",
     "Please add interactive pronunciation drills to Module 2."
   );
   assert(rejectRes.success === dbUp, dbUp ? "Course rejection action succeeds" : "Course rejection refuses instead of faking success with no database");
   assert(rejectRes.status === "REJECTED", "Course status updated to REJECTED");
+
+  // Restore course to published status
+  if (dbUp) {
+    await moderateCourse(targetCourseId, adminUser.id, "APPROVE");
+  }
 
   // -----------------------------------------------------------------
   // 3. USER MANAGEMENT, RBAC & SESSION REVOCATION
@@ -109,33 +162,69 @@ async function runPhase3Tests() {
   const users = await getAdminUsers();
   assert(users.length >= 3, "Admin user list returns directory items");
 
+  const targetUser = users.find((u) => u.role === "STUDENT") || users[0];
+
   // Suspend user
-  const suspendRes = await toggleUserActiveStatus("usr_stud_03", mockAdminUser.id, false);
+  const suspendRes = await toggleUserActiveStatus(targetUser.id, adminUser.id, false);
   assert(suspendRes.success === dbUp, dbUp ? "User suspension action succeeds" : "User suspension refuses instead of faking success with no database");
   assert(suspendRes.isActive === false, "User active status set to false");
 
   // Restore user
-  const restoreRes = await toggleUserActiveStatus("usr_stud_03", mockAdminUser.id, true);
+  const restoreRes = await toggleUserActiveStatus(targetUser.id, adminUser.id, true);
   assert(restoreRes.success === dbUp, dbUp ? "User restoration action succeeds" : "User restoration refuses instead of faking success with no database");
   assert(restoreRes.isActive === true, "User active status set to true");
 
   // Role update
-  const roleRes = await updateUserRole("usr_stud_03", mockAdminUser.id, "INSTRUCTOR");
+  const roleRes = await updateUserRole(targetUser.id, adminUser.id, "INSTRUCTOR");
   assert(roleRes.success === dbUp, dbUp ? "User role modification succeeds" : "Role change refuses instead of faking success with no database");
   assert(roleRes.role === "INSTRUCTOR", "User role reassigned to INSTRUCTOR");
+
+  // Restore user role back to STUDENT
+  if (dbUp) {
+    await updateUserRole(targetUser.id, adminUser.id, "STUDENT");
+  }
 
   // -----------------------------------------------------------------
   // 4. REFUND MODERATION WORKFLOW
   // -----------------------------------------------------------------
   console.log("\n4. Testing Financial Refund Moderation:");
 
+  if (dbUp) {
+    const existingRefund = await prisma.refundRequest.findFirst({ where: { status: "PENDING" } });
+    if (!existingRefund) {
+      const testPayment = await prisma.payment.create({
+        data: {
+          userId: studentUser.id,
+          courseId: targetCourseId,
+          amount: 2500,
+          currency: "BDT",
+          provider: "BKASH",
+          status: "COMPLETED",
+          transactionId: `trx_test_refund_${Date.now()}`,
+        },
+      });
+
+      await prisma.refundRequest.create({
+        data: {
+          paymentId: testPayment.id,
+          userId: studentUser.id,
+          amount: 2500,
+          reason: "Accidental duplicate transaction through mobile banking.",
+          status: "PENDING",
+        },
+      });
+    }
+  }
+
   const refunds = await getAdminRefunds();
   assert(refunds.length >= 1, "Admin retrieves pending refund requests");
 
-  const targetRefundId = refunds[0].id;
+  const pendingRefund = refunds.find((r) => r.status === "PENDING") || refunds[0];
+  const targetRefundId = pendingRefund.id;
+
   const refundApproveRes = await processRefundRequest(
     targetRefundId,
-    mockAdminUser.id,
+    adminUser.id,
     "APPROVE",
     "Refund verified through bKash merchant reversal"
   );
@@ -147,8 +236,44 @@ async function runPhase3Tests() {
   // -----------------------------------------------------------------
   console.log("\n5. Testing Automated Certificate Eligibility Engine:");
 
+  // Set up 100% completion prerequisite for test student when database is up
+  if (dbUp) {
+    const spokenCourse = await prisma.course.findUnique({
+      where: { slug: "spoken-english-fluency-accelerator" },
+      include: {
+        modules: {
+          include: { lessons: true },
+        },
+      },
+    });
+
+    if (spokenCourse) {
+      const allLessons = spokenCourse.modules.flatMap((m) => m.lessons);
+      for (const lesson of allLessons) {
+        await prisma.lessonProgress.upsert({
+          where: {
+            userId_lessonId: {
+              userId: studentUser.id,
+              lessonId: lesson.id,
+            },
+          },
+          update: {
+            isCompleted: true,
+            completedAt: new Date(),
+          },
+          create: {
+            userId: studentUser.id,
+            lessonId: lesson.id,
+            isCompleted: true,
+            completedAt: new Date(),
+          },
+        });
+      }
+    }
+  }
+
   const eligibility = await checkCertificateEligibility(
-    mockStudentUser.id,
+    studentUser.id,
     "spoken-english-fluency-accelerator"
   );
   assert(eligibility.totalLessons > 0, "Calculates total course curriculum lessons");
@@ -157,14 +282,11 @@ async function runPhase3Tests() {
   console.log("\n6. Testing Certificate Issuance & Cryptographic Verification:");
 
   if (!dbUp) {
-    // Completion cannot be proven without the database, so issuance must
-    // refuse. Previously the eligibility check reported 100% on a failed
-    // lookup and a certificate was minted for a student who had done nothing.
     let refused = false;
     try {
       await issueCertificate(
-        mockStudentUser.id,
-        mockStudentUser.name,
+        studentUser.id,
+        studentUser.name,
         "spoken-english-fluency-accelerator"
       );
     } catch {
@@ -173,12 +295,12 @@ async function runPhase3Tests() {
     assert(refused, "Certificate issuance refuses when completion cannot be verified");
   } else {
     const certificate = await issueCertificate(
-      mockStudentUser.id,
-      mockStudentUser.name,
+      studentUser.id,
+      studentUser.name,
       "spoken-english-fluency-accelerator"
     );
     assert(certificate.id.startsWith("FB-CERT-2026-"), "Generates formatted credential ID (FB-CERT-2026-XXXX)");
-    assert(certificate.studentName === mockStudentUser.name, "Certificate records student name accurately");
+    assert(certificate.studentName === studentUser.name, "Certificate records student name accurately");
     assert(Boolean(certificate.credentialCode), "Generates cryptographic SHA-256 validation checksum");
 
     // Verify certificate lookup

@@ -41,9 +41,9 @@ export async function createPaymentOrder(
     // Graceful offline fallback
   }
 
-  // Fallback demo course lookup
+  // Course must exist in database; refusing to synthesize dummy courses
   if (!course) {
-    course = { id: courseId, title: "English Course", price: 2500 };
+    throw new Error("Course not found or invalid course ID specified.");
   }
 
   // 2. Prevent duplicate active enrollment

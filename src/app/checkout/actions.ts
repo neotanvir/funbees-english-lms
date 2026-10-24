@@ -8,7 +8,12 @@ import { createPaymentOrder } from "@/lib/payments";
 export async function initiateCheckoutAction(formData: FormData): Promise<void> {
   const user = await requireUser();
   const courseId = formData.get("courseId") as string;
-  const provider = (formData.get("provider") as PaymentProvider) || PaymentProvider.BKASH;
+  const rawProvider = formData.get("provider");
+  const allowedProviders = Object.values(PaymentProvider);
+  if (!rawProvider || typeof rawProvider !== "string" || !allowedProviders.includes(rawProvider as PaymentProvider)) {
+    throw new Error("Invalid payment provider specified.");
+  }
+  const provider = rawProvider as PaymentProvider;
 
   if (!courseId) {
     throw new Error("Missing courseId in checkout request.");

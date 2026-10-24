@@ -433,23 +433,46 @@ export async function processRefundRequest(
   const cleanNotes = notes?.trim() || null;
 
   try {
-    await prisma.refundRequest.update({
-      where: { id: refundId },
-      data: {
-        status: newStatus,
-        adminNotes: cleanNotes,
-        processedAt: new Date(),
-      },
-    });
+    await prisma.$transaction(async (tx) => {
+      const updatedRefund = await tx.refundRequest.update({
+        where: { id: refundId },
+        data: {
+          status: newStatus,
+          adminNotes: cleanNotes,
+          processedAt: new Date(),
+        },
+        include: { payment: true },
+      });
 
-    await prisma.auditLog.create({
-      data: {
-        userId: adminId,
-        action: `REFUND_${action}`,
-        resource: "REFUND_REQUEST",
-        resourceId: refundId,
-        details: JSON.stringify({ action, notes: cleanNotes }),
-      },
+      if (action === "APPROVE" && updatedRefund.payment) {
+        const { userId, courseId, enrollmentId } = updatedRefund.payment;
+        if (enrollmentId) {
+          await tx.enrollment.updateMany({
+            where: { id: enrollmentId },
+            data: { status: "REVOKED" },
+          });
+        } else if (userId && courseId) {
+          await tx.enrollment.updateMany({
+            where: { userId, courseId },
+            data: { status: "REVOKED" },
+          });
+        }
+
+        await tx.payment.update({
+          where: { id: updatedRefund.paymentId },
+          data: { status: "REFUNDED" },
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          userId: adminId,
+          action: `REFUND_${action}`,
+          resource: "REFUND_REQUEST",
+          resourceId: refundId,
+          details: JSON.stringify({ action, notes: cleanNotes }),
+        },
+      });
     });
 
     const target = memoryRefunds.find((r) => r.id === refundId);
