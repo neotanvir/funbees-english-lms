@@ -1,34 +1,12 @@
 import Link from "next/link";
-import { BookOpen, GraduationCap, ShieldCheck, CheckCircle2, Server, Key } from "lucide-react";
+import { BookOpen, GraduationCap, ShieldCheck, CheckCircle2, Key, ArrowRight } from "lucide-react";
+import { Navbar } from "@/components/navbar";
+import { Footer } from "@/components/footer";
 
-export default function HomePage() {
+export default async function HomePage() {
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="border-b bg-white">
-        <div className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500 font-bold text-white shadow-sm">
-              FB
-            </div>
-            <div>
-              <span className="text-lg font-bold tracking-tight text-slate-900">FunBees English</span>
-              <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-                Phase 0 Foundation
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center gap-4">
-            <Link
-              href="/api/health"
-              className="text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1.5"
-              target="_blank"
-            >
-              <Server className="h-3.5 w-3.5 text-emerald-600" />
-              API Health
-            </Link>
-          </div>
-        </div>
-      </header>
+      <Navbar />
 
       <main className="flex-1">
         {/* Hero Section */}
@@ -45,6 +23,21 @@ export default function HomePage() {
               A scalable, multi-instructor LMS platform with server-verified Bangladesh payment processing,
               role-based security, and cPanel Phusion Passenger compatibility.
             </p>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <Link
+                href="/courses"
+                className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-600"
+              >
+                Browse Courses
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/auth/register"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                Create an Account
+              </Link>
+            </div>
           </div>
         </section>
 
@@ -112,11 +105,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer className="border-t bg-white py-6">
-        <div className="container mx-auto px-4 text-center text-xs text-slate-500 sm:px-6">
-          &copy; {new Date().getFullYear()} FunBees English. All rights reserved. Foundation phase active.
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 }

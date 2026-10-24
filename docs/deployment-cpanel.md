@@ -140,3 +140,28 @@ the install in smaller batches.
 `/api/health` performs no database work, so the health check passes before MySQL
 exists. Provision the staging database only when exercising auth, catalog or
 payment journeys.
+
+### 6.5 Use the account subdomain, not the `*.cpanel.site` temporary URL
+
+cPanel serves a **"428 Technical Domain"** interstitial to browsers that request a
+`*.cpanel.site` temporary domain. The page states such domains are "never used for
+original and live websites" and hides the site behind a Continue button. It is not
+a deployment fault and it does not appear for `curl`, which is why a command-line
+health check can return 200 while the site looks dead in a browser.
+
+Use the account subdomain instead, which serves the same application with no
+interstitial and is covered by the same Let's Encrypt certificate:
+
+| URL | Browser result |
+| --- | --- |
+| `https://radiant-charcoal-camel.103-161-46-28.cpanel.site/` | 428 Technical Domain interstitial |
+| `https://radiant-charcoal-camel.bytemartbd.com/` | **The application** |
+
+Both resolve to `103.161.46.28` and share one certificate (the cpanel.site name,
+the bytemartbd.com name and their `www` forms are all in its SANs), so no
+certificate work is needed to switch. `NEXT_PUBLIC_SITE_URL` is set to the
+bytemartbd.com subdomain.
+
+For client walkthroughs, point a real subdomain such as `demo.funbeesenglish.com`
+at this application root and issue a certificate for it; the Apache `servername`
+for this vhost is already `radiant-charcoal-camel.bytemartbd.com`.
