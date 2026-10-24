@@ -55,3 +55,6 @@ Thumbs.db
 # Staging archive
 *.zip
 /deploy_staging/
+
+# Seed-generated staging credentials (never commit)
+.seed-credentials

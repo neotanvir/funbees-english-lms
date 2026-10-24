@@ -14,6 +14,7 @@
     "test:phase3": "tsx scripts/test-phase3.ts",
     "package:cpanel": "powershell -ExecutionPolicy Bypass -File scripts/package-cpanel.ps1",
     "smoke:test": "node scripts/test-server.js",
+    "db:seed": "node prisma/seed.cjs",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev"
   },
