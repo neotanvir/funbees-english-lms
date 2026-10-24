@@ -1,0 +1,9 @@
+# Normalize text files in the repository.
+* text=auto
+
+# Shell scripts run on the Linux cPanel host. core.autocrlf=true on Windows would
+# otherwise give them CRLF endings, and bash fails on the trailing \r.
+*.sh text eol=lf
+
+# PowerShell scripts run on Windows only.
+*.ps1 text eol=crlf

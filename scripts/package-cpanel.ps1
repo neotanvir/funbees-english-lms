@@ -1,5 +1,9 @@
 # FunBees English LMS — cPanel Staging Deployment Package Generator
 # Creates a clean release zip containing only the necessary production artifacts for cPanel Phusion Passenger.
+#
+# NOTE: entries are written with POSIX forward-slash separators via System.IO.Compression.
+# Windows PowerShell 5.1's Compress-Archive writes backslash separators, which Linux
+# unzip treats as literal characters in a flat filename, so the extracted tree is unusable.
 
 $ErrorActionPreference = "Stop"
 
@@ -7,48 +11,136 @@ Write-Host "=======================================================" -Foreground
 Write-Host "  CREATING CPANEL STAGING DEPLOYMENT BUNDLE" -ForegroundColor Cyan
 Write-Host "======================================================="
 
-$distDir = "deploy_staging"
-$zipFile = "funbees-lms-cpanel-staging.zip"
+$projectRoot = Split-Path -Parent $PSScriptRoot
+Set-Location $projectRoot
 
-if (Test-Path $distDir) {
-    Remove-Item -Recurse -Force $distDir
-}
+$zipFile = Join-Path $projectRoot "funbees-lms-cpanel-staging.zip"
+
 if (Test-Path $zipFile) {
     Remove-Item -Force $zipFile
 }
 
-New-Item -ItemType Directory -Path $distDir | Out-Null
-New-Item -ItemType Directory -Path "$distDir/tmp" | Out-Null # Passenger tmp directory for restart.txt
-
-Write-Host "1. Copying compiled Next.js build (.next)..." -ForegroundColor Yellow
-Copy-Item -Recurse -Path ".next" -Destination "$distDir/.next"
-
-Write-Host "2. Copying public assets..." -ForegroundColor Yellow
-if (Test-Path "public") {
-    Copy-Item -Recurse -Path "public" -Destination "$distDir/public"
-} else {
-    New-Item -ItemType Directory -Path "$distDir/public" | Out-Null
+if (-not (Test-Path ".next")) {
+    throw "No .next build found. Run 'npm run build' before packaging."
 }
 
-Write-Host "3. Copying Phusion Passenger server runner & configuration..." -ForegroundColor Yellow
-Copy-Item "server.js" -Destination "$distDir/server.js"
-Copy-Item "package.json" -Destination "$distDir/package.json"
-Copy-Item "package-lock.json" -Destination "$distDir/package-lock.json"
-Copy-Item ".env.example" -Destination "$distDir/.env.example"
+# A `next dev` run overwrites .next with a development build that omits BUILD_ID
+# and required-server-files.json. It looks like a build and packages cleanly, but
+# Passenger cannot serve it, so reject it here rather than at deploy time.
+foreach ($marker in @(".next/BUILD_ID", ".next/required-server-files.json")) {
+    if (-not (Test-Path $marker)) {
+        throw "$marker missing - .next holds a development build. Run 'npm run build' before packaging."
+    }
+}
 
-Write-Host "4. Copying Prisma schema for database migration..." -ForegroundColor Yellow
-Copy-Item -Recurse -Path "prisma" -Destination "$distDir/prisma"
+# A dev server writes into the same .next as the production build WITHOUT removing
+# the production markers above, so the markers alone do not prove the tree is clean.
+# Dev emits unhashed bundles (static/chunks/main.js, server/vendor-chunks/); a
+# production build emits hashed names only. Their presence means `next dev` has
+# touched this tree, so stop the dev server and rebuild.
+foreach ($devArtifact in @(".next/static/chunks/main.js", ".next/server/vendor-chunks")) {
+    if (Test-Path $devArtifact) {
+        throw "$devArtifact exists - a dev server has written into .next. Stop 'next dev', delete .next, run 'npm run build', then package."
+    }
+}
 
-Write-Host "5. Creating restart.txt trigger..." -ForegroundColor Yellow
-New-Item -ItemType File -Path "$distDir/tmp/restart.txt" -Force | Out-Null
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-Write-Host "6. Archiving staging bundle into $zipFile..." -ForegroundColor Yellow
-Compress-Archive -Path "$distDir/*" -DestinationPath $zipFile -Force
+# Build the file list: production artifacts only, no source, no secrets, no caches.
+$filesToPack = New-Object System.Collections.Generic.List[object]
 
-Remove-Item -Recurse -Force $distDir
+function Add-PackFile {
+    param(
+        [Parameter(Mandatory = $true)][string]$SourcePath,
+        [Parameter(Mandatory = $true)][string]$EntryName
+    )
+    $filesToPack.Add([pscustomobject]@{
+        Source = $SourcePath
+        Entry  = ($EntryName -replace '\\', '/')
+    })
+}
+
+function Add-PackTree {
+    param(
+        [Parameter(Mandatory = $true)][string]$Directory,
+        [string[]]$ExcludeRelative = @()
+    )
+    $base = (Resolve-Path $Directory).Path
+    $baseName = Split-Path $base -Leaf
+
+    Get-ChildItem -Path $base -Recurse -File | ForEach-Object {
+        $relative = $_.FullName.Substring($base.Length).TrimStart('\', '/') -replace '\\', '/'
+
+        foreach ($excluded in $ExcludeRelative) {
+            if ($relative -eq $excluded -or $relative.StartsWith("$excluded/")) {
+                return
+            }
+        }
+        Add-PackFile -SourcePath $_.FullName -EntryName "$baseName/$relative"
+    }
+}
+
+Write-Host "1. Collecting compiled Next.js build (.next, excluding dev caches)..." -ForegroundColor Yellow
+# .next/cache holds webpack dev+prod caches (~150 MB) that Passenger never reads.
+# .next/trace is build telemetry. Neither belongs in a release artifact.
+Add-PackTree -Directory ".next" -ExcludeRelative @("cache", "trace")
+
+Write-Host "2. Collecting public assets..." -ForegroundColor Yellow
+if (Test-Path "public") {
+    Add-PackTree -Directory "public"
+}
+
+Write-Host "3. Collecting Passenger server runner & manifests..." -ForegroundColor Yellow
+Add-PackFile -SourcePath (Resolve-Path "server.js").Path         -EntryName "server.js"
+Add-PackFile -SourcePath (Resolve-Path "package.json").Path      -EntryName "package.json"
+Add-PackFile -SourcePath (Resolve-Path "package-lock.json").Path -EntryName "package-lock.json"
+Add-PackFile -SourcePath (Resolve-Path ".env.example").Path      -EntryName ".env.example"
+
+Write-Host "4. Collecting Prisma schema for client generation / migration..." -ForegroundColor Yellow
+Add-PackTree -Directory "prisma"
+
+Write-Host "5. Writing archive with POSIX paths..." -ForegroundColor Yellow
+$archive = $null
+$stream = $null
+try {
+    $stream = [System.IO.File]::Open($zipFile, [System.IO.FileMode]::CreateNew)
+    $archive = New-Object System.IO.Compression.ZipArchive($stream, [System.IO.Compression.ZipArchiveMode]::Create)
+
+    foreach ($item in $filesToPack) {
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+            $archive, $item.Source, $item.Entry,
+            [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+    }
+
+    # Passenger restart trigger: an empty tmp/restart.txt the host can touch.
+    $archive.CreateEntry("tmp/restart.txt") | Out-Null
+}
+finally {
+    if ($archive) { $archive.Dispose() }
+    if ($stream) { $stream.Dispose() }
+}
+
+# Fail loudly rather than shipping an archive Linux cannot extract.
+Write-Host "6. Verifying archive uses POSIX separators..." -ForegroundColor Yellow
+$verify = [System.IO.Compression.ZipFile]::OpenRead($zipFile)
+try {
+    $bad = @($verify.Entries | Where-Object { $_.FullName.Contains([char]92) })
+    $entryCount = $verify.Entries.Count
+}
+finally {
+    $verify.Dispose()
+}
+
+if ($bad.Count -gt 0) {
+    Remove-Item -Force $zipFile
+    throw "Archive contained $($bad.Count) backslash entries; refusing to ship it."
+}
 
 $fileSize = (Get-Item $zipFile).Length / 1MB
 Write-Host ""
 Write-Host "=======================================================" -ForegroundColor Green
-Write-Host "  CPANEL STAGING BUNDLE READY: $zipFile ($([math]::Round($fileSize, 2)) MB)" -ForegroundColor Green
+Write-Host "  CPANEL STAGING BUNDLE READY" -ForegroundColor Green
+Write-Host "  File:    $(Split-Path $zipFile -Leaf) ($([math]::Round($fileSize, 2)) MB)" -ForegroundColor Green
+Write-Host "  Entries: $entryCount (POSIX paths verified)" -ForegroundColor Green
 Write-Host "=======================================================" -ForegroundColor Green

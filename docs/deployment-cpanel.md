@@ -62,7 +62,11 @@ When a milestone is completed, tested, and ready for client presentation:
    - **Option A (If cPanel has sufficient RAM ≥ 1.5GB):**
      Pull git tag on cPanel Terminal, run `npm install --omit=dev`, `npx prisma migrate deploy`, `npm run build`, and restart app via cPanel button.
    - **Option B (Zero-Risk Host Build — Recommended for shared cPanel with tight memory):**
-     Build locally or via CI, package `.next`, `public`, `server.js`, `package.json`, `prisma` into an artifact zip, upload to cPanel app root, run `npm install --omit=dev` and `npx prisma migrate deploy`, then trigger Passenger restart via `touch tmp/restart.txt`.
+     Build locally (`npm run build`), package with `npm run package:cpanel`, upload
+     `funbees-lms-cpanel-staging.zip` to the cPanel home directory, then run
+     `bash scripts/deploy-cpanel.sh` on the host. That script extracts the bundle,
+     installs production dependencies, generates the Prisma client, touches
+     `tmp/restart.txt` and polls `/api/health` until Passenger answers.
 4. **Smoke Verification:**
    - Open `https://demo-domain/api/health` and verify status `ok`.
    - Smoke test user journeys (Catalog, Login, Demo payment flow).
@@ -74,3 +78,65 @@ If any unexpected issue occurs on the demo environment:
 1. Revert to previous working git tag or previous release zip.
 2. If schema changes were deployed, apply migration rollback or restore demo DB backup.
 3. Touch `tmp/restart.txt` to reload Passenger.
+
+---
+
+## 6. Staging Host Facts & Known Constraints
+
+**Staging target:** `https://radiant-charcoal-camel.103-161-46-28.cpanel.site/`
+(cPanel temporary URL, LiteSpeed, server `103.161.46.28`, SSH port `1004`)
+
+As of the Phase 3 packaging milestone the host serves the cPanel placeholder page at
+`/` and returns `404` for `/api/health`, i.e. **the Node application is not yet
+registered in "Setup Node.js App"**. Deploying files alone will not bring the site
+up; the Node app entry must exist and point at `server.js`.
+
+### 6.1 Packaging must produce POSIX paths
+
+Windows PowerShell 5.1's `Compress-Archive` writes zip entries with `\` separators.
+Linux `unzip` treats those as literal characters, producing one flat directory of
+files named `.next\server\app\page.js` and similar — the app can never boot from it.
+`scripts/package-cpanel.ps1` therefore writes entries through
+`System.IO.Compression.ZipArchive` with explicit forward slashes and **fails the
+build** if any backslash entry survives. `scripts/deploy-cpanel.sh` re-checks this
+after extraction. Do not replace either guard with `Compress-Archive`.
+
+The packager also excludes `.next/cache` (~150 MB of webpack dev/prod cache) and
+`.next/trace`, neither of which Passenger reads. Expected artifact size is ~5–6 MB.
+
+### 6.2 The Prisma client must be generated on the host
+
+`src/lib/prisma.ts` instantiates `PrismaClient` at module load, so any request
+fails if the client is missing. The query-engine binary is platform-specific, so a
+client generated on Windows is unusable on the host and is never shipped.
+
+`prisma` (the CLI) sits in `devDependencies`, which `npm install --omit=dev` skips.
+`deploy-cpanel.sh` installs it transiently with `--no-save` and then runs
+`prisma generate`. If this becomes a recurring cost, promote `prisma` to
+`dependencies` instead.
+
+### 6.3 Process limits are the binding constraint, not RAM
+
+On shared cPanel/CloudLinux accounts the Entry Processes / Number of Processes cap
+is the usual cause of a deploy dying silently part-way through `npm install`, since
+npm fans out worker processes. Before deploying, run:
+
+```bash
+bash scripts/deploy-cpanel.sh --preflight-only
+```
+
+It reports `ulimit -u` (max user processes), `ulimit -n`, `ulimit -v`, the current
+process count, `/proc/self/limits`, and any non-zero `failcnt` in
+`/proc/user_beancounters` — a non-zero failcnt means the account has already been
+throttled. The authoritative caps are in **cPanel → Resource Usage**; the LVE
+limits themselves can only be raised by the host.
+
+The install steps pass `--maxsockets=3` to hold the process fan-out down. If
+`npm install` is still killed, raise the Entry Processes limit with the host or run
+the install in smaller batches.
+
+### 6.4 Database is optional for first bring-up
+
+`/api/health` performs no database work, so the health check passes before MySQL
+exists. Provision the staging database only when exercising auth, catalog or
+payment journeys.
