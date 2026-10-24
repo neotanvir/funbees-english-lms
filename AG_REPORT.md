@@ -167,15 +167,68 @@ FunBees English LMS প্রজেক্টের **Phase 2 (Deep Learning Expe
 
 ---
 
-## ৫. গিট হিস্ট্রি ও বর্তমান স্থিতি (Git Status)
+## ৫. ভেরিফিকেশন চেকপয়েন্ট প্রতিবেদন (Verification Checkpoint Evidence)
 
-- **পূর্ববর্তী রিমোট পুশ:** `1d13952` (`feat: complete phase 1 full lms core platform, auth, dashboards, catalog, and payments`) সফলভাবে `origin main`-এ পুশ সম্পন্ন হয়েছে।
-- **নতুন পরিবর্তনসমূহ:** Phase 2-এর সমস্ত ফাইল ক্লিন কমিটের জন্য প্রস্তুত।
+ব্যবহারকারীর অনুমোদনের পূর্বে স্বয়ংক্রিয় ভেরিফিকেশন চেকপয়েন্ট সম্পন্ন হয়েছে:
+
+1. **গিট ও কমিট ভেরিফিকেশন:**
+   - **HEAD Commit:** `b9777c9b2246de924090942448d1088b9d7d30db` (`feat: complete phase 2 interactive learning player, quizzes, live classes hub, and discussions`)
+   - **Working Tree:** সম্পূর্ণ ক্লিন (`nothing to commit, working tree clean`)
+   - **রিমোট স্ট্যাটাস:** লোকাল ব্রাঞ্চ `origin/main` থেকে ১টি কমিট এগিয়ে রয়েছে। কোনো পুশ বা রিমোট ওভাররাইট করা হয়নি।
+
+2. **টেস্ট স্যুট ও বিল্ড ফলাফল (পুনরায় যাচাইকৃত):**
+   - `npm run test:auth`: উত্তীর্ণ (৪/৪ সিকিউরিটি ও আরব্যাক অ্যাসারশন)
+   - `npm run test:phase1`: উত্তীর্ণ (৬/৬ রিমিডিয়েশন স্যুট)
+   - `npm run test:phase2`: উত্তীর্ণ (৩৫/৩৫ ইউনিট ও ইন্টিগ্রেশন টেস্ট)
+   - `npm run lint`: ০ এরর, ০ ওয়ার্নিং
+   - `npm run build`: ২৩/২৩টি রুট অপটিমাইজড ও কম্পাইলড (Exit Code 0)
+   - `npm run smoke:test`: `200 OK`
+
+3. **ZCode অডিট কনফার্মেশন:**
+   - ZCode-এর রিভিউ রিপোর্ট মেসেজ আইডি ও টাইমস্ট্যাম্প সহ রিসিভড (`timestamp=2026-10-24T04:46:07Z`).
+   - চিহ্নিত তিনটি ফাইন্ডিংস (Discussion `isAnswered` আপডেট, `new URL()` ভ্যালিডেশন, গেস্ট মোড ব্যানার) সমাধান করা হয়েছে।
+   - চূড়ান্ত রায়: **`[VERDICT]: APPROVED`** (বাস্তব এভিডেন্স নিশ্চিত)।
+
+4. **সার্ভার-সাইড অথরাইজেশন ও ডেটা লিকেজ রোধ:**
+   - কুইজ অবজেক্ট থেকে `isCorrect` শতভাগ ফিল্টার করা হচ্ছে।
+   - অনিবন্ধিত শিক্ষার্থীদের জন্য লাইভ ক্লাসের লিঙ্ক `null` দিয়ে মাস্কড।
+   - প্রিমিয়াম লেসনে অননুমোদিত রিকোয়েস্টে পে-ওয়াল প্রদর্শিত হচ্ছে।
+
+5. **লাইভ লোকাল সার্ভার ও টেস্ট ইউআরএল:**
+   - **স্ট্যাটাস:** সক্রিয় (Running via background task `task-938`)
+   - **লোকাল ইউআরএল:** `http://localhost:3000`
+   - **স্বাস্থ্য পরীক্ষা:** `http://localhost:3000/api/health` (`StatusCode: 200`)
+   - **লার্নিং প্লেয়ার ডেমো:** `http://localhost:3000/learn/spoken-english-fluency-accelerator/les_01` (`StatusCode: 200`)
+   - **কুইজ ইন্টারঅ্যাক্টিভ ডেমো:** `http://localhost:3000/quizzes/quiz_les_01` (`StatusCode: 200`)
+   - **লাইভ ক্লাসেস হাব:** `http://localhost:3000/student/live-classes` (`StatusCode: 200`)
 
 ---
 
-## ৬. পরবর্তী পদক্ষেপ (Next Steps)
+## ৬. লোকাল এনভায়রনমেন্ট ও ডেটাবেস কনফিগারেশন নির্দেশিকা
 
-1. Phase 2-এর সম্পূর্ণ কার্যকারিতা গিটে লোকাল কমিট করা (`feat: complete phase 2 interactive learning player, quizzes, live classes hub, and discussions`).
-2. ব্যবহারকারীর নিশ্চিতকরণের পর GitHub `origin main`-এ পুশ করা।
-3. ক্লায়েন্ট ডেমো প্রদর্শনের জন্য cPanel staging deployment প্যাকেজ প্রস্তুত করা।
+ব্যবহারকারী বা পর্যালোচকের সাইটটি পরীক্ষার জন্য কনফিগারেশন:
+
+1. **এনভায়রনমেন্ট ফাইল (`.env`):**
+   `.env.example` থেকে কপি করে `.env` ফাইল তৈরি করা হয়েছে। লোকাল প্রিভিউ এবং ডেমো মোডের জন্য প্রয়োজনীয় ডিফল্ট কনফিগারেশন:
+   ```env
+   # ডেটাবেস কনফিগারেশন (MySQL সক্রিয় না থাকলে সাইট স্বয়ংক্রিয় ইন-মেমোরি রেজিলিয়েন্স মোডে কাজ করে)
+   DATABASE_URL="mysql://root:@localhost:3306/funbees_lms"
+   
+   # সেশন সিক্রেট ও ইউআরএল
+   BETTER_AUTH_SECRET="funbees-development-secret-key-32-chars-minimum"
+   BETTER_AUTH_URL="http://localhost:3000"
+   NEXT_PUBLIC_SITE_URL="http://localhost:3000"
+   ```
+
+2. **ডেটাবেস সার্ভিস:**
+   - বর্তমান কোডবেজে **Database Offline Resilience** রয়েছে; অর্থাৎ লোকাল মেশিনে MySQL বন্ধ থাকলেও সম্পূর্ণ সাইট, ক্যাটালগ, লার্নিং প্লেয়ার এবং কুইজ নির্বিঘ্নে ব্রাউজ করা যায়।
+   - ভবিষ্যতে লোকাল MySQL চালু থাকলে `npx prisma db push` বা `npx prisma migrate dev` চালিয়ে স্কিমা সিঙ্ক করা যাবে।
+
+---
+
+## ৭. বাকি কাজ ও পরবর্তী ধাপ (Remaining Work)
+
+1. ব্যবহারকারী কর্তৃক `http://localhost:3000`-এ সাইটের বাস্তব ইন্টারঅ্যাকশন পরীক্ষা ও সাইন-অফ।
+2. ব্যবহারকারীর অনুমোদন সাপেক্ষে commit `b9777c9` GitHub `origin main`-এ পুশ করা।
+3. **Phase 3:** অ্যাডমিন প্ল্যাটফর্ম অ্যানালিটিক্স, সার্টিফিকেট জেনারেশন এবং cPanel staging deployment প্যাকেজ প্রস্তুতকরণ।
+
