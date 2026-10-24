@@ -28,8 +28,14 @@ export async function Navbar({ user: initialUser }: { user?: AuthUser | null } =
           </Link>
 
           <nav className="hidden items-center gap-6 text-xs font-semibold text-slate-600 sm:flex">
+            <Link href="/" className="hover:text-amber-600 transition">
+              Home
+            </Link>
             <Link href="/courses" className="hover:text-amber-600 transition">
               Courses
+            </Link>
+            <Link href="/blog" className="hover:text-amber-600 transition">
+              Blog
             </Link>
             <Link href="/about" className="hover:text-amber-600 transition">
               About Us
