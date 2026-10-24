@@ -1,0 +1,183 @@
+// FunBees English LMS - Prisma Schema
+// Database provider: MySQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  INSTRUCTOR
+  ADMIN
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  PENDING
+  REVOKED
+  EXPIRED
+}
+
+enum PaymentProvider {
+  BKASH
+  NAGAD
+  SSLCOMMERZ
+  MANUAL
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id            String       @id @default(cuid())
+  name          String
+  email         String       @unique
+  emailVerified DateTime?
+  passwordHash  String?
+  image         String?
+  role          Role         @default(STUDENT)
+  isActive      Boolean      @default(true)
+  tokenVersion  Int          @default(0) // Revocation support for active sessions
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  profile       Profile?
+  taughtCourses Course[]     @relation("InstructorCourses")
+  enrollments   Enrollment[]
+  payments      Payment[]
+  auditLogs     AuditLog[]
+
+  @@index([role])
+  @@index([isActive])
+}
+
+model Profile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  headline    String?
+  bio         String?  @db.Text
+  phoneNumber String?
+  avatarUrl   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Course {
+  id           String       @id @default(cuid())
+  title        String
+  slug         String       @unique
+  subtitle     String?
+  description  String?      @db.Text
+  thumbnailUrl String?
+  price        Decimal      @default(0.00) @db.Decimal(10, 2)
+  isPublished  Boolean      @default(false)
+  instructorId String
+  instructor   User         @relation("InstructorCourses", fields: [instructorId], references: [id])
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  modules      Module[]
+  enrollments  Enrollment[]
+  payments     Payment[]
+
+  @@index([instructorId])
+  @@index([isPublished])
+}
+
+model Module {
+  id        String   @id @default(cuid())
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title     String
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lessons   Lesson[]
+
+  @@index([courseId, order])
+}
+
+model Lesson {
+  id          String   @id @default(cuid())
+  moduleId    String
+  module      Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  title       String
+  order       Int      @default(0)
+  isFree      Boolean  @default(false)
+  content     String?  @db.Text
+  durationSec Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([moduleId, order])
+}
+
+model Enrollment {
+  id         String           @id @default(cuid())
+  userId     String
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId   String
+  course     Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  status     EnrollmentStatus @default(ACTIVE)
+  enrolledAt DateTime         @default(now())
+  expiresAt  DateTime?
+
+  payments   Payment[]
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+  @@index([status])
+}
+
+model Payment {
+  id                String          @id @default(cuid())
+  userId            String
+  user              User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  courseId          String
+  course            Course          @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  enrollmentId      String?
+  enrollment        Enrollment?     @relation(fields: [enrollmentId], references: [id], onDelete: SetNull)
+  amount            Decimal         @db.Decimal(10, 2)
+  currency          String          @default("BDT")
+  provider          PaymentProvider
+  status            PaymentStatus   @default(PENDING)
+  transactionId     String?         @unique
+  paymentGatewayRef String?         // Provider's internal invoice/payment ID (bKash paymentID, SSLCommerz val_id)
+  rawResponse       String?         @db.Text // JSON string of verified webhook/IPN response
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([userId])
+  @@index([courseId])
+  @@index([enrollmentId])
+  @@index([status])
+  @@index([paymentGatewayRef])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String   // e.g. "ROLE_CHANGE", "PAYMENT_VERIFIED", "COURSE_PUBLISHED"
+  resource   String   // e.g. "User", "Payment", "Course"
+  resourceId String
+  details    String?  @db.Text
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([resource, resourceId])
+  @@index([createdAt])
+}
