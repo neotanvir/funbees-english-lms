@@ -241,10 +241,11 @@ export async function moderateCourse(
 
     memoryCourseModeration.set(courseId, { status: newStatus, isPublished: isApproved, feedback: cleanFeedback });
     return { success: true, status: newStatus };
-  } catch {
-    // Memory store fallback
-    memoryCourseModeration.set(courseId, { status: newStatus, isPublished: isApproved, feedback: cleanFeedback });
-    return { success: true, status: newStatus };
+  } catch (err: unknown) {
+    // Fail closed. Reporting success for a write that did not persist told the
+    // administrator a course had been moderated when it had not.
+    console.error("Course moderation write failed:", err);
+    return { success: false, status: newStatus };
   }
 }
 
@@ -345,10 +346,11 @@ export async function toggleUserActiveStatus(
     const current = memoryUserStatus.get(userId) || { isActive, role: "STUDENT" as Role };
     memoryUserStatus.set(userId, { ...current, isActive });
     return { success: true, isActive };
-  } catch {
-    const current = memoryUserStatus.get(userId) || { isActive, role: "STUDENT" as Role };
-    memoryUserStatus.set(userId, { ...current, isActive });
-    return { success: true, isActive };
+  } catch (err: unknown) {
+    // Fail closed. A suspension that silently did not persist leaves the
+    // account active while the admin console shows it as banned.
+    console.error("User status write failed:", err);
+    return { success: false, isActive };
   }
 }
 
@@ -379,10 +381,11 @@ export async function updateUserRole(
     const current = memoryUserStatus.get(userId) || { isActive: true, role: newRole };
     memoryUserStatus.set(userId, { ...current, role: newRole });
     return { success: true, role: newRole };
-  } catch {
-    const current = memoryUserStatus.get(userId) || { isActive: true, role: newRole };
-    memoryUserStatus.set(userId, { ...current, role: newRole });
-    return { success: true, role: newRole };
+  } catch (err: unknown) {
+    // Fail closed. A role change reported as applied but not persisted leaves
+    // privileges where they were, including a revocation that never happened.
+    console.error("User role write failed:", err);
+    return { success: false, role: newRole };
   }
 }
 
@@ -456,12 +459,10 @@ export async function processRefundRequest(
     }
 
     return { success: true, status: newStatus };
-  } catch {
-    const target = memoryRefunds.find((r) => r.id === refundId);
-    if (target) {
-      target.status = newStatus;
-      target.adminNotes = cleanNotes;
-    }
-    return { success: true, status: newStatus };
+  } catch (err: unknown) {
+    // Fail closed. A refund decision that did not persist must not be shown as
+    // completed, since money and enrollment state hang off it.
+    console.error("Refund decision write failed:", err);
+    return { success: false, status: newStatus };
   }
 }

@@ -61,9 +61,10 @@ export async function getLiveClassesForUser(user: AuthUser | null): Promise<Live
           select: { courseId: true },
         });
         enrollments.forEach((e) => enrolledCourseIds.add(e.courseId));
-      } catch {
-        // Fallback for demo
-        enrolledCourseIds.add("course_spoken_01");
+      } catch (err: unknown) {
+        // Fail closed. Seeding a course id here handed every signed-in user the
+        // meeting link for that course whenever this lookup failed.
+        console.error("Enrollment lookup failed; no course will be unmasked:", err);
       }
     }
   }
@@ -108,10 +109,12 @@ export async function getLiveClassesForUser(user: AuthUser | null): Promise<Live
 
   // Filter memory store with authorization masking
   return memoryLiveClasses.map((item) => {
+    // The memory records carry no instructorId, so course ownership cannot be
+    // established on this path. A blanket INSTRUCTOR grant therefore exposed
+    // every meeting link to any instructor; only ADMIN and a confirmed
+    // enrollment unmask it here.
     const isAuthorized =
-      user?.role === "ADMIN" ||
-      user?.role === "INSTRUCTOR" ||
-      enrolledCourseIds.has(item.courseId);
+      user?.role === "ADMIN" || enrolledCourseIds.has(item.courseId);
 
     return {
       ...item,

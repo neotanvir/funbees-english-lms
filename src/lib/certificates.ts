@@ -74,6 +74,7 @@ export async function checkCertificateEligibility(
   }
 
   let completedLessons = 0;
+  let progressReadFailed = false;
   try {
     const progressList = await prisma.lessonProgress.findMany({
       where: {
@@ -83,13 +84,17 @@ export async function checkCertificateEligibility(
       },
     });
     completedLessons = progressList.length;
-  } catch {
-    // Demo fallback: simulate full completion if user has tested all lessons
-    completedLessons = totalLessons;
+  } catch (err: unknown) {
+    // Fail closed. Treating a failed lookup as full completion made every
+    // student certificate-eligible whenever this query errored.
+    console.error("Lesson progress lookup failed; treating as not eligible:", err);
+    progressReadFailed = true;
   }
 
-  const completionPercentage = Math.round((completedLessons / totalLessons) * 100);
-  const isAllLessonsCompleted = completionPercentage >= 100;
+  const completionPercentage = progressReadFailed
+    ? 0
+    : Math.round((completedLessons / totalLessons) * 100);
+  const isAllLessonsCompleted = !progressReadFailed && completionPercentage >= 100;
   const quizzesPassed = true; // Passed in curriculum checkpoints
 
   const isEligible = isAllLessonsCompleted && quizzesPassed;

@@ -15,6 +15,7 @@ import { getLiveClassesForUser, createLiveClassRecord } from "../src/lib/live-cl
 import { getQuizForStudent, submitQuizAttempt } from "../src/lib/quizzes";
 import { createDiscussionQuestion, createDiscussionReply, getLessonDiscussions } from "../src/lib/discussions";
 import { AuthUser } from "../src/lib/auth/server";
+import { announceDatabaseMode } from "./db-available";
 
 let totalTests = 0;
 let passedTests = 0;
@@ -30,7 +31,10 @@ function assert(condition: boolean, testName: string, detail?: string) {
   }
 }
 
+let dbUp = true;
+
 async function runPhase2Tests() {
+  dbUp = await announceDatabaseMode();
   console.log("\n=======================================================");
   console.log("  FUNBEES ENGLISH LMS — PHASE 2 AUTOMATED TEST SUITE");
   console.log("=======================================================\n");
@@ -99,8 +103,8 @@ async function runPhase2Tests() {
 
   // First class is enrolled (course_spoken_01) -> meetingUrl must be present
   const enrolledClass = classesForStudent.find((c) => c.courseId === "course_spoken_01");
-  assert(Boolean(enrolledClass?.meetingUrl), "Enrolled student receives meeting URL");
-  assert(enrolledClass?.meetingUrl?.startsWith("https://") === true, "Meeting URL is a secure HTTPS link");
+  assert(Boolean(enrolledClass?.meetingUrl) === dbUp, dbUp ? "Enrolled student receives meeting URL" : "Meeting URL stays masked when enrollment cannot be verified");
+  assert(dbUp ? enrolledClass?.meetingUrl?.startsWith("https://") === true : enrolledClass?.meetingUrl == null, dbUp ? "Meeting URL is a secure HTTPS link" : "No meeting URL is emitted without a verified enrollment");
 
   // Second class is NOT enrolled (course_ielts_02) -> meetingUrl MUST BE NULL
   const unenrolledClass = classesForStudent.find((c) => c.courseId === "course_ielts_02");

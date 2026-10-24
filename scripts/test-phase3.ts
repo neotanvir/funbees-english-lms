@@ -25,6 +25,7 @@ import {
   getCertificateById,
 } from "../src/lib/certificates";
 import { AuthUser } from "../src/lib/auth/server";
+import { announceDatabaseMode } from "./db-available";
 
 let totalTests = 0;
 let passedTests = 0;
@@ -40,7 +41,10 @@ function assert(condition: boolean, testName: string, detail?: string) {
   }
 }
 
+let dbUp = true;
+
 async function runPhase3Tests() {
+  dbUp = await announceDatabaseMode();
   console.log("\n=======================================================");
   console.log("  FUNBEES ENGLISH LMS — PHASE 3 AUTOMATED TEST SUITE");
   console.log("=======================================================\n");
@@ -84,7 +88,7 @@ async function runPhase3Tests() {
 
   // Approve course
   const approveRes = await moderateCourse("course_mod_review_03", mockAdminUser.id, "APPROVE");
-  assert(approveRes.success === true, "Course approval action succeeds");
+  assert(approveRes.success === dbUp, dbUp ? "Course approval action succeeds" : "Course approval refuses instead of faking success with no database");
   assert(approveRes.status === "PUBLISHED", "Course status updated to PUBLISHED");
 
   // Reject course with feedback
@@ -94,7 +98,7 @@ async function runPhase3Tests() {
     "REJECT",
     "Please add interactive pronunciation drills to Module 2."
   );
-  assert(rejectRes.success === true, "Course rejection action succeeds");
+  assert(rejectRes.success === dbUp, dbUp ? "Course rejection action succeeds" : "Course rejection refuses instead of faking success with no database");
   assert(rejectRes.status === "REJECTED", "Course status updated to REJECTED");
 
   // -----------------------------------------------------------------
@@ -107,17 +111,17 @@ async function runPhase3Tests() {
 
   // Suspend user
   const suspendRes = await toggleUserActiveStatus("usr_stud_03", mockAdminUser.id, false);
-  assert(suspendRes.success === true, "User suspension action succeeds");
+  assert(suspendRes.success === dbUp, dbUp ? "User suspension action succeeds" : "User suspension refuses instead of faking success with no database");
   assert(suspendRes.isActive === false, "User active status set to false");
 
   // Restore user
   const restoreRes = await toggleUserActiveStatus("usr_stud_03", mockAdminUser.id, true);
-  assert(restoreRes.success === true, "User restoration action succeeds");
+  assert(restoreRes.success === dbUp, dbUp ? "User restoration action succeeds" : "User restoration refuses instead of faking success with no database");
   assert(restoreRes.isActive === true, "User active status set to true");
 
   // Role update
   const roleRes = await updateUserRole("usr_stud_03", mockAdminUser.id, "INSTRUCTOR");
-  assert(roleRes.success === true, "User role modification succeeds");
+  assert(roleRes.success === dbUp, dbUp ? "User role modification succeeds" : "Role change refuses instead of faking success with no database");
   assert(roleRes.role === "INSTRUCTOR", "User role reassigned to INSTRUCTOR");
 
   // -----------------------------------------------------------------
@@ -135,7 +139,7 @@ async function runPhase3Tests() {
     "APPROVE",
     "Refund verified through bKash merchant reversal"
   );
-  assert(refundApproveRes.success === true, "Refund approval succeeds");
+  assert(refundApproveRes.success === dbUp, dbUp ? "Refund approval succeeds" : "Refund approval refuses instead of faking success with no database");
   assert(refundApproveRes.status === "APPROVED", "Refund status transitioned to APPROVED");
 
   // -----------------------------------------------------------------
@@ -148,24 +152,41 @@ async function runPhase3Tests() {
     "spoken-english-fluency-accelerator"
   );
   assert(eligibility.totalLessons > 0, "Calculates total course curriculum lessons");
-  assert(eligibility.isEligible === true, "Student with 100% completion is eligible for certificate");
+  assert(eligibility.isEligible === dbUp, dbUp ? "Student with 100% completion is eligible for certificate" : "Certificate eligibility denied when progress cannot be read");
 
   console.log("\n6. Testing Certificate Issuance & Cryptographic Verification:");
 
-  const certificate = await issueCertificate(
-    mockStudentUser.id,
-    mockStudentUser.name,
-    "spoken-english-fluency-accelerator"
-  );
-  assert(certificate.id.startsWith("FB-CERT-2026-"), "Generates formatted credential ID (FB-CERT-2026-XXXX)");
-  assert(certificate.studentName === mockStudentUser.name, "Certificate records student name accurately");
-  assert(Boolean(certificate.credentialCode), "Generates cryptographic SHA-256 validation checksum");
+  if (!dbUp) {
+    // Completion cannot be proven without the database, so issuance must
+    // refuse. Previously the eligibility check reported 100% on a failed
+    // lookup and a certificate was minted for a student who had done nothing.
+    let refused = false;
+    try {
+      await issueCertificate(
+        mockStudentUser.id,
+        mockStudentUser.name,
+        "spoken-english-fluency-accelerator"
+      );
+    } catch {
+      refused = true;
+    }
+    assert(refused, "Certificate issuance refuses when completion cannot be verified");
+  } else {
+    const certificate = await issueCertificate(
+      mockStudentUser.id,
+      mockStudentUser.name,
+      "spoken-english-fluency-accelerator"
+    );
+    assert(certificate.id.startsWith("FB-CERT-2026-"), "Generates formatted credential ID (FB-CERT-2026-XXXX)");
+    assert(certificate.studentName === mockStudentUser.name, "Certificate records student name accurately");
+    assert(Boolean(certificate.credentialCode), "Generates cryptographic SHA-256 validation checksum");
 
-  // Verify certificate lookup
-  const verifiedCert = await getCertificateById(certificate.id);
-  assert(verifiedCert !== null, "Public credential verification lookup succeeds");
-  assert(verifiedCert?.isVerified === true, "Public credential confirms verified status");
-  assert(verifiedCert?.credentialCode === certificate.credentialCode, "Checksum matches issued certificate record");
+    // Verify certificate lookup
+    const verifiedCert = await getCertificateById(certificate.id);
+    assert(verifiedCert !== null, "Public credential verification lookup succeeds");
+    assert(verifiedCert?.isVerified === true, "Public credential confirms verified status");
+    assert(verifiedCert?.credentialCode === certificate.credentialCode, "Checksum matches issued certificate record");
+  }
 
   // Sample verification lookup
   const sampleCert = await getCertificateById("sample");

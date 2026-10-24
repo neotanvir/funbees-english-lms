@@ -82,11 +82,53 @@ async function run() {
 
   console.log("\nCRIT-2 — authorization fails closed");
 
-  // Guard against the pattern returning: a catch block that grants access.
-  const { readFileSync } = await import("fs");
-  const learningSource = readFileSync("src/lib/learning.ts", "utf8");
-  const failOpen = /}\s*catch[^{]*{[^}]*hasAccess\s*=\s*true/s.test(learningSource);
-  assert(!failOpen, "no catch block in learning.ts sets hasAccess = true");
+  // Tripwire across every library module, not just the first file the defect
+  // was found in. A catch block must not grant access, fake a successful write
+  // or synthesise completion: each of those shipped at least once.
+  const { readFileSync, readdirSync, statSync } = await import("fs");
+  const { join } = await import("path");
+
+  const GRANT_PATTERNS: Array<[RegExp, string]> = [
+    [/hasAccess\s*=\s*true/, "grants access"],
+    [/isAuthorized\s*=\s*true/, "grants authorization"],
+    [/success:\s*true/, "reports a successful write"],
+    [/isVerified:\s*true/, "reports a verified payment"],
+    [/completedLessons\s*=\s*totalLessons/, "synthesises full completion"],
+    [/enrolledCourseIds\.add\(/, "synthesises an enrollment"],
+  ];
+
+  function walk(dir: string): string[] {
+    return readdirSync(dir).flatMap((entry) => {
+      const full = join(dir, entry);
+      if (statSync(full).isDirectory()) return walk(full);
+      return full.endsWith(".ts") ? [full] : [];
+    });
+  }
+
+  // Matches a catch block body, allowing one level of nested braces.
+  const CATCH_BLOCK = /catch\s*(?:\([^)]*\))?\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g;
+  const offenders: string[] = [];
+
+  for (const file of walk("src/lib")) {
+    const source = readFileSync(file, "utf8");
+    for (const match of source.matchAll(CATCH_BLOCK)) {
+      const body = match[1];
+      for (const [pattern, label] of GRANT_PATTERNS) {
+        if (pattern.test(body)) {
+          offenders.push(`${file.replace(/\\/g, "/")} — catch block ${label}`);
+        }
+      }
+    }
+  }
+
+  if (offenders.length > 0) {
+    offenders.forEach((o) => console.error(`        ${o}`));
+  }
+  assert(
+    offenders.length === 0,
+    "no catch block in src/lib grants access, fakes a write or synthesises completion",
+    `${offenders.length} offender(s)`
+  );
 
   console.log("\n=======================================================");
   console.log(`  SECURITY SUITE: ${passedTests}/${totalTests} TESTS PASSED`);
