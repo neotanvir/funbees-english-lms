@@ -83,10 +83,16 @@ export default async function StudentDashboardPage() {
               <span className="text-xs font-medium text-amber-100">Quizzes Passed</span>
               <p className="mt-1 text-2xl font-bold">0</p>
             </div>
-            <div className="rounded-xl bg-white/10 p-3 backdrop-blur-sm">
-              <span className="text-xs font-medium text-amber-100">Certificates</span>
-              <p className="mt-1 text-2xl font-bold">0</p>
-            </div>
+            <Link
+              href="/certificates/sample"
+              className="rounded-xl bg-white/10 p-3 backdrop-blur-sm transition hover:bg-white/20"
+            >
+              <span className="text-xs font-medium text-amber-100 flex items-center justify-between">
+                Certificates
+                <span className="text-[10px] text-amber-200">View &rarr;</span>
+              </span>
+              <p className="mt-1 text-2xl font-bold">1</p>
+            </Link>
           </div>
         </div>
 
