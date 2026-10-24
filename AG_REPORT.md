@@ -192,9 +192,21 @@ FunBees English LMS প্রজেক্টের **Phase 3 (Admin Moderation, 
 
 ## ৬. গিট হিস্ট্রি ও বর্তমান স্থিতি (Git Status)
 
-- **পূর্ববর্তী রিমোট পুশ:** `cab8c21` (`docs: update verification checkpoint evidence and local server preview instructions`) সফলভাবে `origin main`-এ পুশ সম্পন্ন হয়েছে।
-- **নতুন পরিবর্তনসমূহ:** Phase 3-এর সকল ফাইল কমিটের জন্য প্রস্তুত।
-- **আর্টিফ্যাক্ট আইসোলেশন:** `funbees-lms-cpanel-staging.zip` কঠোরভাবে `.gitignore`-এ রাখা হয়েছে যাতে গিটে কোনো অপ্রয়োজনীয় বড় ফাইল কমিট না হয়।
+- **সর্বশেষ কমিটসমূহ:**
+  - `3328324`: `perf(blog): add generateStaticParams for SSG pre-rendering of blog posts`
+  - `747fb2a`: `feat(marketing): rebuild homepage, add static blog, and update navbar`
+  - `86ce33c`: `docs: add AG brief for homepage redesign, nav and blog section`
+- **হোমপেজ রিডিজাইন ও স্ট্যাটিক ব্লগ বাস্তবায়ন:**
+  - `src/components/navbar.tsx`: নেভিগেশন অর্ডারে Home (`/`) এবং Blog (`/blog`) যুক্ত করা হয়েছে। চূড়ান্ত ক্রম: Home, Courses, Blog, About Us, Contact।
+  - `src/components/footer.tsx`: Company কলামে Blog লিঙ্ক যুক্ত করা হয়েছে।
+  - `src/lib/blog.ts`: ডাটাবেস মাইগ্রেশন ছাড়াই ৭টি আর্টিকেলের স্ট্যাটিক ডাটা লেয়ার এবং `getAllPosts()`, `getPostBySlug()` ফাংশন।
+  - `src/app/blog/page.tsx` ও `src/app/blog/[slug]/page.tsx`: স্বয়ংসম্পূর্ণ `<Navbar />` ও `<Footer />`, জিরো `dangerouslySetInnerHTML` (XSS প্রতিরোধে প্লেইন টেক্সট নোড) এবং `generateStaticParams()` দ্বারা SSG প্রি-রেন্ডারিং।
+  - `src/app/page.tsx`: ফেজ ০-এর টেকনিক্যাল নোট সম্পূর্ণ মুছে ফেলে স্টুডেন্ট-কেন্দ্রিক ৮টি সেকশনের কনভার্সন অপটিমাইজড মার্কেটিং হোমপেজ (হিরো, ফিচার্ড কোর্স, প্ল্যাটফর্ম সুবিধা, স্টেপ পাথওয়ে, ভেরিফায়েড ইনস্ট্রাক্টর, স্টুডেন্ট রিভিউ, লেটেস্ট ব্লগ ও সিটিএ)।
+- **লিন্ট ও বিল্ড ফলাফল:**
+  - `npm run lint`: ০ এরর, ০ ওয়ার্নিং (ক্লিন পাস)।
+  - `npm run build`: সফলভাবে কম্পাইলড; ৭টি ব্লগ রুট `● /blog/[slug]` আকারে প্রি-রেন্ডার সম্পন্ন।
+  - `npm run package:cpanel`: সফলভাবে ০.৯৬ মেগাবাইটের `funbees-lms-cpanel-staging.zip` উৎপন্ন এবং POSIX পাথ ভেরিফাইড।
+- **ZCode রিভিউ রায়:** `[VERDICT]: APPROVED` (নিরাপত্তা ও আর্কিটেকচার অডিট সম্পূর্ণ উত্তীর্ণ)।
 
 ---
 
