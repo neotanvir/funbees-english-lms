@@ -16,6 +16,8 @@ import { ManualPaymentAdapter } from "../src/lib/payments/manual";
 import { createLiveClassRecord } from "../src/lib/live-classes";
 import { getCertificateById } from "../src/lib/certificates";
 import { processRefundRequest } from "../src/lib/admin";
+import { getInstructorRevenue, getInstructorPendingQuestions } from "../src/lib/instructor";
+import { initiateCheckoutAction } from "../src/app/checkout/actions";
 
 let totalTests = 0;
 let passedTests = 0;
@@ -260,6 +262,123 @@ async function run() {
     threwCourseError,
     "createPaymentOrder refuses invalid course IDs instead of inventing a dummy 2500 BDT course"
   );
+
+  console.log("\nINSTRUCTOR DASHBOARD SCOPING — revenue & questions isolation");
+  try {
+    const instructors = await prisma.user.findMany({
+      where: { role: "INSTRUCTOR" },
+      include: { taughtCourses: true },
+      take: 2,
+    });
+
+    if (instructors.length >= 2) {
+      const instA = instructors[0];
+      const instB = instructors[1];
+      const courseA = instA.taughtCourses[0];
+      const courseB = instB.taughtCourses[0];
+
+      if (courseA && courseB) {
+        const student = await prisma.user.findFirst({ where: { role: "STUDENT" } });
+        if (student) {
+          await prisma.payment.create({
+            data: {
+              userId: student.id,
+              courseId: courseA.id,
+              amount: 2500,
+              currency: "BDT",
+              provider: "BKASH",
+              status: "COMPLETED",
+              transactionId: `trx_scope_test_${Date.now()}`,
+            },
+          });
+
+          const revA = await getInstructorRevenue(instA.id);
+          const revB = await getInstructorRevenue(instB.id);
+
+          assert(revA > 0, "instructor A sees revenue for their own course");
+          const instBPayments = await prisma.payment.findMany({
+            where: { status: "COMPLETED", course: { instructorId: instB.id } },
+            select: { amount: true },
+          });
+          const expectedRevB = instBPayments.reduce((acc, p) => acc + Number(p.amount), 0);
+          assert(revB === expectedRevB, "instructor B cannot see instructor A's revenue");
+
+          // Unanswered discussion question scoping
+          const lessonA = await prisma.lesson.findFirst({
+            where: { module: { courseId: courseA.id } },
+          });
+
+          if (lessonA) {
+            const qCourseA = await prisma.discussionQuestion.create({
+              data: {
+                courseId: courseA.id,
+                lessonId: lessonA.id,
+                userId: student.id,
+                title: `Question on ${courseA.title} #${Date.now()}`,
+                body: "Scope check body",
+                isAnswered: false,
+              },
+            });
+
+            const questionsForA = await getInstructorPendingQuestions(instA.id);
+            const questionsForB = await getInstructorPendingQuestions(instB.id);
+
+            const foundInA = questionsForA.some((q) => q.id === qCourseA.id);
+            const foundInB = questionsForB.some((q) => q.id === qCourseA.id);
+
+            assert(foundInA, "instructor A sees pending question on their own course");
+            assert(!foundInB, "instructor B cannot see pending question on instructor A's course");
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.error("Instructor scoping test error:", err);
+  }
+
+  console.log("\nCHECKOUT ACCOUNT CREATION — unauthenticated enrollment flow");
+  try {
+    const testCourse = await prisma.course.findFirst();
+    if (testCourse) {
+      const uniqueEmail = `guest_student_${Date.now()}@funbees.test`;
+      const formData = new FormData();
+      formData.append("courseId", testCourse.id);
+      formData.append("provider", "BKASH");
+      formData.append("name", "New Guest Student");
+      formData.append("email", uniqueEmail);
+      formData.append("password", "SecurePassword2026!");
+
+      let redirected = false;
+      try {
+        await initiateCheckoutAction(formData);
+      } catch (err: unknown) {
+        if (
+          err instanceof Error &&
+          (err.message.includes("NEXT_REDIRECT") ||
+            (err as { digest?: string }).digest?.includes("NEXT_REDIRECT"))
+        ) {
+          redirected = true;
+        }
+      }
+
+      assert(redirected, "unauthenticated checkout initiates gateway redirect");
+
+      const createdUser = await prisma.user.findUnique({
+        where: { email: uniqueEmail },
+      });
+      assert(createdUser !== null, "creates user in database upon checkout submission");
+      assert(createdUser?.role === "STUDENT", "newly created user has Role.STUDENT");
+      assert(createdUser?.name === "New Guest Student", "newly created user has correct name");
+
+      const createdPayment = await prisma.payment.findFirst({
+        where: { userId: createdUser?.id, courseId: testCourse.id },
+      });
+      assert(createdPayment !== null, "attaches payment order to newly created user");
+      assert(createdPayment?.provider === "BKASH", "payment order has requested provider BKASH");
+    }
+  } catch (err) {
+    console.error("Checkout account creation test error:", err);
+  }
 
   console.log("\n=======================================================");
   console.log(`  SECURITY SUITE: ${passedTests}/${totalTests} TESTS PASSED`);

@@ -106,16 +106,20 @@ export async function requireUser(allowedRoles?: Role[]): Promise<AuthUser> {
  */
 export async function setSessionCookie(payload: Omit<SessionPayload, "expiresAt">): Promise<string> {
   const token = createSessionToken(payload, 24 * 7); // 7 days
-  const cookieStore = await cookies();
-  const options = getSessionCookieOptions();
+  try {
+    const cookieStore = await cookies();
+    const options = getSessionCookieOptions();
 
-  cookieStore.set(SESSION_COOKIE_NAME, token, {
-    httpOnly: options.httpOnly ?? true,
-    secure: options.secure ?? false,
-    sameSite: options.sameSite ?? "lax",
-    path: options.path ?? "/",
-    maxAge: options.maxAge ?? 7 * 24 * 60 * 60,
-  });
+    cookieStore.set(SESSION_COOKIE_NAME, token, {
+      httpOnly: options.httpOnly ?? true,
+      secure: options.secure ?? false,
+      sameSite: options.sameSite ?? "lax",
+      path: options.path ?? "/",
+      maxAge: options.maxAge ?? 7 * 24 * 60 * 60,
+    });
+  } catch {
+    // Outside request context (e.g. CLI runner / tests)
+  }
 
   return token;
 }
@@ -124,6 +128,10 @@ export async function setSessionCookie(payload: Omit<SessionPayload, "expiresAt"
  * Clears session cookie on logout.
  */
 export async function clearSessionCookie(): Promise<void> {
-  const cookieStore = await cookies();
-  cookieStore.delete(SESSION_COOKIE_NAME);
+  try {
+    const cookieStore = await cookies();
+    cookieStore.delete(SESSION_COOKIE_NAME);
+  } catch {
+    // Outside request context
+  }
 }

@@ -19,6 +19,7 @@ export async function registerAction(
   const email = (formData.get("email") as string)?.trim().toLowerCase();
   const password = formData.get("password") as string;
   const requestedRole = (formData.get("role") as string)?.toUpperCase();
+  const redirectTarget = (formData.get("redirect") as string) || "";
 
   // 1. Input Validation
   if (!name || name.length < 2) {
@@ -93,7 +94,17 @@ export async function registerAction(
     };
   }
 
-  if (assignedRole === Role.INSTRUCTOR) {
+  const isSafeLocalRedirect =
+    Boolean(
+      redirectTarget &&
+      redirectTarget.startsWith("/") &&
+      !redirectTarget.startsWith("//") &&
+      !redirectTarget.startsWith("/\\")
+    );
+
+  if (isSafeLocalRedirect) {
+    redirect(redirectTarget);
+  } else if (assignedRole === Role.INSTRUCTOR) {
     redirect("/instructor");
   } else {
     redirect("/student");
