@@ -53,3 +53,6 @@ export function DashboardHeader({ title, user, roleBadge }: DashboardHeaderProps
     </header>
   );
 }
+
+export default DashboardHeader;
+

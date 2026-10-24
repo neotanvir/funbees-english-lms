@@ -53,13 +53,22 @@ export default async function InstructorDashboardPage() {
             </p>
           </div>
 
-          <Link
-            href="/instructor/courses/new"
-            className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-amber-600"
-          >
-            <PlusCircle className="h-4 w-4" />
-            Create New Course
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/instructor/live-classes"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+            >
+              <Video className="h-4 w-4 text-amber-600" />
+              Live Class Studio
+            </Link>
+            <Link
+              href="/instructor/courses/new"
+              className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-amber-600"
+            >
+              <PlusCircle className="h-4 w-4" />
+              Create New Course
+            </Link>
+          </div>
         </div>
 
         {/* Stats Row */}

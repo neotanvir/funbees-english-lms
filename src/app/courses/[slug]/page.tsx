@@ -155,9 +155,10 @@ export default async function CourseDetailPage({
 
                       <div className="divide-y divide-slate-100 bg-white">
                         {module.lessons.map((lesson) => (
-                          <div
+                          <Link
                             key={lesson.id}
-                            className="flex items-center justify-between px-4 py-3 text-xs"
+                            href={`/learn/${course.slug}/${lesson.id}`}
+                            className="flex items-center justify-between px-4 py-3 text-xs transition hover:bg-slate-50"
                           >
                             <div className="flex items-center gap-2.5 text-slate-700">
                               {lesson.isFree ? (
@@ -165,7 +166,7 @@ export default async function CourseDetailPage({
                               ) : (
                                 <Lock className="h-4 w-4 text-slate-400" />
                               )}
-                              <span>{lesson.title}</span>
+                              <span className="font-medium hover:text-amber-600">{lesson.title}</span>
                             </div>
 
                             <div className="flex items-center gap-3">
@@ -178,7 +179,7 @@ export default async function CourseDetailPage({
                                 {Math.floor(lesson.durationSec / 60)} min
                               </span>
                             </div>
-                          </div>
+                          </Link>
                         ))}
                       </div>
                     </div>

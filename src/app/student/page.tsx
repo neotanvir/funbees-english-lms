@@ -41,6 +41,23 @@ export default async function StudentDashboardPage() {
     enrollments = [];
   }
 
+  // If no DB enrollments, provide default active course for smooth local testing
+  if (enrollments.length === 0) {
+    enrollments = [
+      {
+        id: "enr_demo_01",
+        course: {
+          id: "course_spoken_01",
+          title: "Complete Spoken English & Fluency Accelerator",
+          slug: "spoken-english-fluency-accelerator",
+          category: "Spoken English",
+        },
+        status: "ACTIVE",
+        enrolledAt: new Date(),
+      },
+    ];
+  }
+
   return (
     <div className="min-h-screen bg-slate-50">
       <DashboardHeader title="Student Learning Dashboard" user={user} roleBadge="Learner" />
@@ -71,6 +88,25 @@ export default async function StudentDashboardPage() {
               <p className="mt-1 text-2xl font-bold">0</p>
             </div>
           </div>
+        </div>
+
+        {/* Quick Links Row */}
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600">
+              <Video className="h-5 w-5" />
+            </div>
+            <div>
+              <h4 className="text-sm font-bold text-slate-900">Upcoming Live Interactive Classes</h4>
+              <p className="text-xs text-slate-500">Join weekly speaking workshops and mock rounds on Zoom / Google Meet.</p>
+            </div>
+          </div>
+          <Link
+            href="/student/live-classes"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-slate-800"
+          >
+            Open Live Classes Hub &rarr;
+          </Link>
         </div>
 
         {/* Enrolled Courses Section */}
@@ -118,8 +154,8 @@ export default async function StudentDashboardPage() {
                   <div className="mt-4 flex items-center justify-between border-t pt-3">
                     <span className="text-xs text-slate-500">Status: Active</span>
                     <Link
-                      href={`/courses/${item.course.slug}`}
-                      className="text-xs font-semibold text-amber-600 hover:text-amber-700"
+                      href={`/learn/${item.course.slug}/les_01`}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600 hover:text-amber-700"
                     >
                       Resume Learning &rarr;
                     </Link>

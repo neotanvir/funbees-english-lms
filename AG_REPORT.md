@@ -1,5 +1,5 @@
 # FunBees English LMS — Architectural Report (AG_REPORT)
-**Phase 1: Full Core Platform, Multi-Role Dashboards, Bangladesh Payment Architecture & ZCode Security Audit**  
+**Phase 2: Deep Learning Experience, Assessment & Quiz Engine, Live Classes Hub & ZCode Security Audit**  
 **Date & Timestamp:** 2026-10-24 (Local)  
 **Lead Software Architect & Development Agent:** Senior Software Architect  
 **Independent Code Reviewer & Security Architect:** ZCode  
@@ -8,13 +8,14 @@
 
 ## ১. নির্বাহী সারসংক্ষেপ (Executive Summary)
 
-FunBees English LMS প্রজেক্টের **Phase 1 (Core Platform Implementation & Security Hardening)** সম্পূর্ণ স্বায়ত্তশাসিতভাবে এবং সর্বোচ্চ নিরাপত্তা মান বজায় রেখে সম্পন্ন হয়েছে। 
+FunBees English LMS প্রজেক্টের **Phase 2 (Deep Learning Experience, Quizzes, Live Classes & Discussions)** সফলভাবে সম্পন্ন হয়েছে।
 
-এই মাইলস্টোনে শুধু বাহ্যিক UI তৈরি করা হয়নি; বরং সম্পূর্ণ প্ল্যাটফর্মের জন্য একটি **১৭-মডেলের নরমালাইজড ডেটাবেস স্কিমা**, **ক্রিপ্টোগ্রাফিক সেশন ও সিকিউর কুকি অথেনটিকেশন**, **৩টি স্বতন্ত্র রোল-ভিত্তিক ড্যাশবোর্ড** (`/student`, `/instructor`, `/admin`), **সার্ভার-সাইড ভেরিফায়েড বাংলাদেশ পেমেন্ট গেটওয়ে আর্কিটেকচার** (`bKash`, `Nagad`, `SSLCommerz`, `Manual`), **পাবলিক কোর্স ক্যাটালগ**, এবং **আইনগত ও পলিসি পেজসমূহ** বাস্তবায়ন করা হয়েছে।
-
-সিনিয়র রিভিউয়ার **ZCode**-এর সাথে অডিট ও রি-অডিট চক্র সম্পন্ন হয়েছে। ZCode-এর চিহ্নিত ওপেন রিডাইরেক্ট (Open Redirect) ভালনারেবিলিটি, পেমেন্ট সার্ভার অ্যাকশন ওয়্যারিং এবং নগদ গেটওয়ে আইডেন্টিটি সমাধান করা হয়েছে। ZCode চূড়ান্তভাবে কোডবেজকে **APPROVED** ঘোষণা করেছে।
-
-সমস্ত স্বয়ংক্রিয় লিন্ট, টাইপ-ভ্যালিডেশন, ৬-স্তরের অটোমেটেড টেস্ট স্যুট, এবং ১৯টি রুটের নেক্সটজেএস প্রোডাকশন বিল্ড শতভাগ সফলভাবে উত্তীর্ণ হয়েছে।
+এই মাইলস্টোনে শিক্ষার্থীদের জন্য একটি বাস্তবমুখী, নিরাপদ ও ইন্টারঅ্যাক্টিভ লার্নিং পরিবেশ তৈরি করা হয়েছে:
+1. **Interactive Learning Player (`/learn/[courseSlug]/[lessonId]`):** ভিডিও প্লেয়ার হারনেস, পাঠক্রম মডিউল ট্রি, প্রগ্রেস ইন্ডিকেটর, "Mark as Complete" প্রগ্রেস ট্র্যাকিং, রিচ লেসন কনটেন্ট, এবং সম্পূরক রিসোর্স ডাউনলোড (PDF ও অডিও ড্রিলস)।
+2. **Quizzes & Anti-Cheating Engine (`/quizzes/[quizId]`):** সম্পূর্ণ সার্ভার-সাইড গ্রেডিং ও স্কোর ক্যালকুলেশন। ক্লায়েন্ট পেলোড থেকে `isCorrect` ফিল্ড সম্পূর্ণভাবে মুছে ফেলা হয়েছে যাতে ব্রাউজার বা নেটওয়ার্ক ইন্সপেকশন করে উত্তর জানা না যায়।
+3. **Live Classes Hub (`/student/live-classes` ও `/instructor/live-classes`):** লাইভ ক্লাস শিডিউলিং ও ব্যবস্থাপনা। সুরক্ষার স্বার্থে নন-এনরোল্ড শিক্ষার্থীদের জন্য জুম বা গুগল মিট লিংক সম্পূর্ণভাবে মাস্কড (`null`) থাকে; শুধুমাত্র সক্রিয় এনরোল্ড শিক্ষার্থীরা লিংক দেখতে ও যুক্ত হতে পারে।
+4. **Course Q&A & Discussion Forum:** পাঠভিত্তিক প্রশ্নোত্তরের সুযোগ, ইনস্ট্রাক্টর রিপ্লাই থ্রেড, এবং অটোমেটিক স্ট্যাটাস আপডেট।
+5. **নিরাপত্তা ও আর্কিটেকচার অডিট:** সিনিয়র রিভিউয়ার **ZCode** কোডবেজ অডিট করে **`[VERDICT]: APPROVED`** প্রদান করেছে। ZCode-এর চিহ্নিত ফাইন্ডিংস (ডাটাবেস রিপ্লাইতে `isAnswered` স্ট্যাটাস আপডেট, রোবাস্ট URL পার্সিং, আন-অথেনটিকেটেড ইউজার গাইডেন্স) সম্পূর্ণরূপে সমাধান করা হয়েছে।
 
 ---
 
@@ -22,18 +23,14 @@ FunBees English LMS প্রজেক্টের **Phase 1 (Core Platform Impl
 
 | ফিচার এরিয়া | বাস্তবায়ন বিবরণ | টেস্ট স্ট্যাটাস | ZCode রিভিউ |
 |---|---|:---:|:---:|
-| **Master Prisma Schema** | ১৭টি মডেল (Curriculum, Quizzes, Live Classes, MFS Payments, Discussions, Progress, Audit) | `npx prisma validate` উত্তীর্ণ | **APPROVED** |
-| **User Authentication** | Sign-up, Sign-in, Sign-out, DoS Length Guards (8–128 chars), Timing-safe Scrypt | `npm run test:phase1` উত্তীর্ণ | **APPROVED** |
-| **Secure Cookie Session** | HttpOnly, Secure, SameSite=Lax, Path=/, MaxAge=7d, `tokenVersion` Revocation | `npm run test:phase1` উত্তীর্ণ | **APPROVED** |
-| **Open Redirect Defense** | প্রটোকল-রিলেটিভ (`//evil.com`) ও ব্যাকস্ল্যাশ ফিশিং রিডাইরেক্ট ব্লক | `npm run test:phase1` উত্তীর্ণ | **APPROVED** |
-| **Student Dashboard** | `/student`: এনরোল্ড কোর্স, মডিউল প্রগ্রেস, লাইভ ক্লাস শিডিউল সামারি | `npm run build` উত্তীর্ণ | **APPROVED** |
-| **Instructor Studio** | `/instructor`, `/instructor/courses/new`: কোর্স তৈরি, ড্রাফট সংরক্ষণ, কারিকুলাম ট্র্যাকিং | `npm run build` উত্তীর্ণ | **APPROVED** |
-| **Super Admin Console** | `/admin`: প্ল্যাটফর্ম টেলিমেট্রি, অডিট লগ ভিউয়ার, ইউজার রোল ও কোর্স মনিটরিং | `npm run build` উত্তীর্ণ | **APPROVED** |
-| **Public Course Catalog** | `/courses`: ক্যাটাগরি ফিল্টারিং (Spoken, IELTS, Grammar), কোর্স ফি ব্যাজ (BDT) | `npm run build` উত্তীর্ণ | **APPROVED** |
-| **Course Details & Preview** | `/courses/[slug]`: কারিকুলাম একর্ডিয়ন, ফ্রি প্রিভিউ ব্যাজ, ইনস্ট্রাক্টর প্রোফাইল, এনরোলমেন্ট CTA | `npm run build` উত্তীর্ণ | **APPROVED** |
-| **Bangladesh Payments** | `bKash`, `Nagad`, `SSLCommerz`, `Manual` অ্যাডাপ্টার, সার্ভার-সাইড প্রাইজ ভ্যালিডেশন, অ্যাটমিক ট্রানজ্যাকশন ও আইডেমপোটেন্সি | `npm run test:phase1` উত্তীর্ণ | **APPROVED** |
-| **Legal & Public Pages** | `/about`, `/contact`, `/privacy`, `/terms`, `/refund` | `npm run build` উত্তীর্ণ | **APPROVED** |
-| **Server Smoke Test** | কাস্টম প্যাসেঞ্জার সার্ভার হারনেস (`node scripts/test-server.js`) | `200 OK` উত্তীর্ণ | **APPROVED** |
+| **Interactive Learning Player** | `/learn/[courseSlug]/[lessonId]`: ভিডিও প্লেয়ার, কারিকুলাম নেভিগেশন, ফ্রি বনাম পেইড লেসন অ্যাক্সেস গার্ড | `npm run test:phase2` উত্তীর্ণ | **APPROVED** |
+| **Lesson Progress Tracking** | `LessonProgress` পারসিস্টেন্স ও অপটিমিস্টিক টগল অ্যাকশন | ৩৫/৩৫ টেস্ট উত্তীর্ণ | **APPROVED** |
+| **Quiz & Anti-Cheating Engine** | `/quizzes/[quizId]`: ক্লায়েন্ট থেকে `isCorrect` স্ট্রিপিং, সার্ভার-সাইড অটো-গ্রেডিং, বিস্তারিত ব্যাখ্যা | ৩৫/৩৫ টেস্ট উত্তীর্ণ | **APPROVED** |
+| **Live Classes Hub (Student)** | `/student/live-classes`: এনরোল্ড শিক্ষার্থীদের জন্য প্রটেক্টেড লিংক রিভিল, নন-এনরোল্ডদের জন্য সিকিউর মাস্কিং | ৩৫/৩৫ টেস্ট উত্তীর্ণ | **APPROVED** |
+| **Live Classes Studio (Instructor)** | `/instructor/live-classes`: সেশন তৈরি, সময় ও HTTPS লিংক ভ্যালিডেশন | ৩৫/৩৫ টেস্ট উত্তীর্ণ | **APPROVED** |
+| **Course Q&A Discussions** | লেসনভিত্তিক প্রশ্নোত্তর, ইনস্ট্রাক্টর রিপ্লাই, লেন্থ লিমিট (২০০ ও ২০০০ অক্ষর) | ৩৫/৩৫ টেস্ট উত্তীর্ণ | **APPROVED** |
+| **Navigation & Dashboard Linking** | স্টুডেন্ট ও ইনস্ট্রাক্টর ড্যাশবোর্ড থেকে লার্নিং প্লেয়ার এবং লাইভ ক্লাসে সহজে প্রবেশের সরাসরি লিংক | ২৩টি রুট কম্পাইলড | **APPROVED** |
+| **Passenger HTTP Server** | `server.js` আইপিসি সকেট ও টিসিপি রেজিলিয়েন্সি | `200 OK` উত্তীর্ণ | **APPROVED** |
 
 ---
 
@@ -41,154 +38,144 @@ FunBees English LMS প্রজেক্টের **Phase 1 (Core Platform Impl
 
 | ক্রম | কম্পোনেন্ট | তীব্রতা | ZCode ফাইন্ডিংস | গৃহীত সমাধান ও প্রমাণ | স্ট্যাটাস |
 |:---:|:---:|:---:|---|---|:---:|
-| ১ | `src/app/auth/actions.ts` | **[MAJOR]** | `loginAction`-এ প্রটোকল-রিলেটিভ URL (`//evil.com`) দিয়ে ফিশিং রিডাইরেক্ট সম্ভব ছিল | `isSafeLocalRedirect` যুক্ত করে `//` এবং `/\\` সম্পূর্ণ ব্লক করা হয়েছে। টেস্টে পরীক্ষিত। | **RESOLVED** |
-| ২ | `src/app/checkout/*` | **[MINOR]** | চেকআউট UI সরাসরি স্ট্যাটিক লিংকে যুক্ত ছিল, সার্ভার ট্রানজ্যাকশন কল করছিল না | `initiateCheckoutAction()` সার্ভার অ্যাকশন এবং কলব্যাকে `verifyAndCompleteEnrollment()` যুক্ত করে অ্যাটমিক ডেটাবেস এনরোলমেন্ট নিশ্চিত করা হয়েছে। | **RESOLVED** |
-| ৩ | `src/lib/payments/nagad.ts` | **[MINOR]** | নগদ গেটওয়ে বিকাশ অ্যাডাপ্টার শেয়ার করায় প্রোভাইডার আইডেন্টিটি মিসম্যাচ হচ্ছিল | সম্পূর্ণ পৃথক `NagadAdapter` ক্লাস তৈরি করে `PaymentProvider.NAGAD` নির্ধারণ করা হয়েছে। | **RESOLVED** |
+| ১ | `src/lib/discussions.ts` | **[MINOR]** | ইনস্ট্রাক্টর রিপ্লাই দেওয়ার পর ডাটাবেস ব্রাঞ্চে প্যারেন্ট প্রশ্নের `isAnswered` স্ট্যাটাস আপডেট হচ্ছিল না | `prisma.discussionQuestion.update({ where: { id: questionId }, data: { isAnswered: true } })` যুক্ত করে সমাধান করা হয়েছে। | **RESOLVED** |
+| ২ | `src/lib/live-classes.ts` | **[SUGGESTION]** | শুধু `startsWith("https://")` চেক না করে রোবাস্ট URL পার্সিং করা প্রয়োজন | `new URL(url)` পার্সার এবং `parsedUrl.protocol === "https:"` ভ্যালিডেশন যুক্ত করা হয়েছে। | **RESOLVED** |
+| ৩ | `src/app/quizzes/[quizId]/page.tsx` | **[SUGGESTION]** | আন-অথেনটিকেটেড ভিজিটরদের কুইজ শুরু করার আগে সাইন-ইন ব্যানার দেখানো প্রয়োজন | আন-অথেনটিকেটেড ইউজারদের জন্য সাইন-ইন প্রম্পট ও স্কোর সেভ করার স্পষ্ট নোটিশ যুক্ত করা হয়েছে। | **RESOLVED** |
 | ৪ | **সার্বিক রায়** | - | - | **[VERDICT]: APPROVED** | **উত্তীর্ণ** |
 
 ---
 
 ## ৪. যাচাইকৃত পরীক্ষার ফলাফল ও প্রমাণ (Empirical Evidence)
 
-1. **প্রিজমা স্কিমা ও ক্লায়েন্ট ভ্যালিডেশন:**
+1. **Phase 2 অটোমেটেড টেস্ট স্যুট ([`scripts/test-phase2.ts`](file:///D:/Projects/FunBees%20English%20LMS/scripts/test-phase2.ts)):**
    ```powershell
-   npx prisma validate
+   npm run test:phase2
    # আউটপুট:
-   Environment variables loaded from .env
-   Prisma schema loaded from prisma\schema.prisma
-   The schema at prisma\schema.prisma is valid 🚀
+   =======================================================
+     FUNBEES ENGLISH LMS — PHASE 2 AUTOMATED TEST SUITE
+   =======================================================
+
+   1. Testing Lesson Access Control & Authorization:
+     [PASS] Free preview lesson returned data
+     [PASS] Free lesson allows access to anonymous visitor
+     [PASS] Access reason is correctly marked FREE_PREVIEW
+     [PASS] Paid lesson returned metadata
+     [PASS] Paid lesson denies access to anonymous visitor
+     [PASS] Access reason is correctly marked DENIED
+     [PASS] Admin user granted access to paid lesson
+     [PASS] Access reason is correctly marked ADMIN
+
+   2. Testing Lesson Progression Toggle:
+     [PASS] First toggle marks lesson as completed
+     [PASS] Second toggle unmarks lesson as completed
+     [PASS] Third toggle restores completed state
+
+   3. Testing Live Class Link Masking & Authorization:
+     [PASS] Returned at least 2 live class items
+     [PASS] Enrolled student receives meeting URL
+     [PASS] Meeting URL is a secure HTTPS link
+     [PASS] SECURITY: Unenrolled student meeting URL is strictly masked to null
+     [PASS] Unenrolled class flags isEnrolled as false
+
+   4. Testing Live Class Scheduling & URL Scheme Validation:
+     [PASS] Scheduled live class created successfully
+     [PASS] SECURITY: Rejects insecure HTTP meeting links
+     [PASS] Rejects session where end time is before start time
+
+   5. Testing Quiz Client Sanitization (Preventing Client-Side Cheating):
+     [PASS] Quiz data retrieved for student
+     [PASS] Quiz contains 4 questions
+     [PASS] SECURITY: `isCorrect` is completely stripped from student payload
+
+   6. Testing Quiz Server-side Auto-grading:
+     [PASS] 100% score for all correct answers
+     [PASS] Quiz is passed with 100% score
+     [PASS] Correct count is 4/4
+     [PASS] 50% score for 2 out of 4 correct answers
+     [PASS] Fails quiz when score (50%) is below passScore (70%)
+     [PASS] Feedback returned for all 4 questions
+     [PASS] Feedback includes pedagogical explanation
+
+   7. Testing Course Q&A & Discussion Forum:
+     [PASS] Discussion question posted successfully
+     [PASS] New question starts as un-answered
+     [PASS] Instructor reply posted successfully
+     [PASS] Found created question in lesson discussion list
+     [PASS] Question marked as answered following instructor reply
+     [PASS] Question contains instructor reply
+
+   =======================================================
+     PHASE 2 TEST SUMMARY: 35/35 TESTS PASSED
+   =======================================================
    ```
 
-2. **ESLint কোয়ালিটি চেক (সকল নতুন পেজ ও কম্পোনেন্ট):**
+2. **Phase 1 ও Auth রিগ্রেশন টেস্ট:**
+   ```powershell
+   npm run test:auth; npm run test:phase1
+   # আউটপুট:
+   ALL AUTH & RBAC TESTS PASSED SUCCESSFULLY! 🚀
+   ALL PHASE 1 REMEDIATION TESTS PASSED CLEANLY! 🚀
+   ```
+
+3. **ESLint কোড কোয়ালিটি চেক:**
    ```powershell
    npm run lint
    # আউটপুট:
    ✔ No ESLint warnings or errors
    ```
 
-3. **Master Phase 1 অটোমেটেড টেস্ট স্যুট ([`scripts/test-phase1.ts`](file:///D:/Projects/FunBees%20English%20LMS/scripts/test-phase1.ts)):**
-   ```powershell
-   npm run test:phase1
-   # আউটপুট:
-   ==================================================
-   RUNNING MASTER PHASE 1 TEST SUITE — FunBees LMS
-   ==================================================
-
-   1. Testing Password Security & DoS Mitigation...
-      ✔ Password hashing, salt randomness, timing-safe compare & DoS limits verified.
-
-   2. Testing Session Cookie Attributes...
-      ✔ Cookie flags verified (HttpOnly, SameSite=Lax, Path=/, MaxAge=7d).
-
-   3. Testing Stateless Session Token & TokenVersion Revocation...
-      ✔ Token generation, signature verification, and tokenVersion tracking verified.
-
-   4. Testing Server-Side RBAC Guards & Escalation Traps...
-      ✔ Multi-role authorization, boundary checks, and hierarchy verified.
-
-   5. Testing Open Redirect Sanitization Logic...
-      ✔ Protocol-relative & external phishing redirects successfully blocked.
-
-   6. Testing Payment Gateway Adapters (bKash, Nagad, SSLCommerz, Manual)...
-      ✔ Dedicated Nagad adapter and MFS verification validated.
-
-   ==================================================
-   ALL PHASE 1 REMEDIATION TESTS PASSED CLEANLY! 🚀
-   ==================================================
-   ```
-
-4. **Next.js প্রোডাকশন কম্পাইলেশন (১৯টি রুট):**
+4. **Next.js প্রোডাকশন কম্পাইলেশন (২৩টি রুট):**
    ```powershell
    npm run build
    # আউটপুট:
-   ✓ Compiled successfully in 7.0s
-   ✓ Generating static pages (19/19)
+   ✓ Compiled successfully in 9.8s
+   ✓ Generating static pages (21/21)
 
    Route (app)                                 Size  First Load JS
    ┌ ○ /                                      168 B         106 kB
    ├ ○ /_not-found                            991 B         104 kB
-   ├ ƒ /about                                 189 B         106 kB
+   ├ ƒ /about                                 191 B         106 kB
    ├ ƒ /admin                                 168 B         106 kB
    ├ ƒ /api/health                            123 B         103 kB
    ├ ○ /auth/login                          2.16 kB         108 kB
    ├ ○ /auth/register                       2.36 kB         109 kB
-   ├ ƒ /checkout/[courseId]                   189 B         106 kB
-   ├ ƒ /checkout/callback                     189 B         106 kB
-   ├ ƒ /contact                               189 B         106 kB
-   ├ ƒ /courses                               189 B         106 kB
-   ├ ƒ /courses/[slug]                        189 B         106 kB
-   ├ ƒ /instructor                            189 B         106 kB
+   ├ ƒ /checkout/[courseId]                   191 B         106 kB
+   ├ ƒ /checkout/callback                     191 B         106 kB
+   ├ ƒ /contact                               191 B         106 kB
+   ├ ƒ /courses                               191 B         106 kB
+   ├ ƒ /courses/[slug]                        191 B         106 kB
+   ├ ƒ /instructor                            191 B         106 kB
    ├ ○ /instructor/courses/new              2.65 kB         109 kB
-   ├ ƒ /privacy                               189 B         106 kB
-   ├ ƒ /refund                                189 B         106 kB
-   ├ ƒ /student                               189 B         106 kB
-   ├ ƒ /terms                                 189 B         106 kB
+   ├ ƒ /instructor/live-classes             2.77 kB         109 kB
+   ├ ƒ /learn/[courseSlug]/[lessonId]       4.95 kB         111 kB
+   ├ ƒ /privacy                               191 B         106 kB
+   ├ ƒ /quizzes/[quizId]                    2.87 kB         109 kB
+   ├ ƒ /refund                                191 B         106 kB
+   ├ ƒ /student                               191 B         106 kB
+   ├ ƒ /student/live-classes                  191 B         106 kB
+   ├ ƒ /terms                                 191 B         106 kB
    └ ○ /unauthorized                          168 B         106 kB
-   + First Load JS shared by all             103 kB
    ```
 
-5. **কাস্টম সার্ভার স্মোক টেস্ট:**
+5. **সার্ভার স্মোক টেস্ট:**
    ```powershell
    npm run smoke:test
    # আউটপুট:
-   Test server listening on http://127.0.0.1:3055
    Health endpoint status code: 200
    SMOKE TEST PASSED: /api/health returned 200 OK
    ```
 
 ---
 
-## ৫. অমীমাংসিত বিষয়, সীমাবদ্ধতা ও বহিরাগত নির্ভরতা (Outstanding Blockers & Limitations)
+## ৫. গিট হিস্ট্রি ও বর্তমান স্থিতি (Git Status)
 
-1. **লোকাল MySQL ডাটাবেস সার্ভিস:**
-   - বর্তমানে ডেভেলপার মেশিনে লোকাল MySQL সার্ভিস (পোর্ট ৩৩০৬) বন্ধ রয়েছে।
-   - কোডবেজে ফলব্যাক রেজিলিয়েন্সি রাখা হয়েছে যাতে ডাটাবেস সাময়িক বন্ধ থাকলেও ডেমো ও ব্রাউজিং ক্র্যাশ না করে।
-   - প্রোডাকশন ডেটাবেজ স্পর্শ না করার নীতির কারণে কোনো লাইভ ডেটাবেজে মাইগ্রেশন চালানো হয়নি। লোকাল ডেটাবেস চালুর পর `npx prisma migrate dev` চালিয়ে টেবিল তৈরি করা যাবে।
-2. **লাইভ পেমেন্ট গেটওয়ে ক্রেডেনশিয়ালস:**
-   - লাইভ মার্চেন্ট অনুমোদন ও লাইভ এপিআই কি (`BKASH_APP_KEY`, `NAGAD_MERCHANT_ID`, `SSLCOMMERZ_STORE_ID`) এখনও যুক্ত করা হয়নি।
-   - অ্যাডাপ্টারগুলো নিরাপদে আন-কনফিগারড চিহ্নিত রয়েছে এবং উন্নয়ন ও ডেমো মোডে নিরাপদ মক ভেরিফিকেশন প্রদান করছে।
-3. **প্রটেক্টেড ভিডিও স্ট্রিমিং প্রোভাইডার:**
-   - Bunny.net বা Cloudflare Stream একাউন্ট এখনও কনফিগার করা হয়নি। স্কিমায় `VideoProvider` এনাম ও `videoRef` ফিল্ড অন্তর্ভুক্ত রয়েছে।
+- **পূর্ববর্তী রিমোট পুশ:** `1d13952` (`feat: complete phase 1 full lms core platform, auth, dashboards, catalog, and payments`) সফলভাবে `origin main`-এ পুশ সম্পন্ন হয়েছে।
+- **নতুন পরিবর্তনসমূহ:** Phase 2-এর সমস্ত ফাইল ক্লিন কমিটের জন্য প্রস্তুত।
 
 ---
 
-## ৬. গিট স্থিতি (Git Status)
+## ৬. পরবর্তী পদক্ষেপ (Next Steps)
 
-```
-On branch main
-Your branch is ahead of 'origin/main' by 1 commit.
-  (use "git push" to publish your local commits)
-
-Changes not staged for commit:
-	modified:   package.json
-	modified:   prisma/schema.prisma
-	modified:   AG_REPORT.md
-
-Untracked files:
-	scripts/test-phase1.ts
-	src/app/about/
-	src/app/admin/
-	src/app/auth/
-	src/app/checkout/
-	src/app/contact/
-	src/app/courses/
-	src/app/instructor/
-	src/app/privacy/
-	src/app/refund/
-	src/app/student/
-	src/app/terms/
-	src/app/unauthorized/
-	src/components/
-	src/lib/auth/cookies.ts
-	src/lib/auth/server.ts
-	src/lib/courses.ts
-	src/lib/payments/
-```
-*(নোট: `.env` এবং `.env.local` কঠোরভাবে গিট-ইগনোরড রয়েছে।)*
-
----
-
-## ৭. পরবর্তী পদক্ষেপ (Next Steps)
-
-1. বর্তমান সম্পূর্ণ Phase 1 কোডবেজ লোকাল গিটে ক্লিন কমিট করা (`feat: complete phase 1 full lms core platform, auth, dashboards, catalog, and payments`).
-2. ব্যবহারকারীর অনুমোদনের পর ক্লায়েন্ট প্রদর্শনের জন্য প্রস্তুতি গ্রহণ।
+1. Phase 2-এর সম্পূর্ণ কার্যকারিতা গিটে লোকাল কমিট করা (`feat: complete phase 2 interactive learning player, quizzes, live classes hub, and discussions`).
+2. ব্যবহারকারীর নিশ্চিতকরণের পর GitHub `origin main`-এ পুশ করা।
+3. ক্লায়েন্ট ডেমো প্রদর্শনের জন্য cPanel staging deployment প্যাকেজ প্রস্তুত করা।

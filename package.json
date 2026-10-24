@@ -10,6 +10,7 @@
     "lint": "next lint",
     "test:auth": "tsx scripts/test-auth.ts",
     "test:phase1": "tsx scripts/test-phase1.ts",
+    "test:phase2": "tsx scripts/test-phase2.ts",
     "smoke:test": "node scripts/test-server.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev"

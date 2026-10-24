@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { getCurrentUser } from "@/lib/auth/server";
+import { getCurrentUser, AuthUser } from "@/lib/auth/server";
 import { User, LogIn, LayoutDashboard } from "lucide-react";
 
-export async function Navbar() {
-  const user = await getCurrentUser();
+export async function Navbar({ user: initialUser }: { user?: AuthUser | null } = {}) {
+  const user = initialUser !== undefined ? initialUser : await getCurrentUser();
 
   let dashboardHref = "/student";
   if (user?.role === "ADMIN") dashboardHref = "/admin";
@@ -71,3 +71,6 @@ export async function Navbar() {
     </header>
   );
 }
+
+export default Navbar;
+
