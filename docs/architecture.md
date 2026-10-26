@@ -42,4 +42,22 @@ Deployment must account for the hosting provider's Node.js version, Passenger st
 
 ## Status
 
-Planning only. No schema, application routes, payment integration or deployment has been implemented yet.
+Built and deployed to staging. 22 Prisma models, 24 routes, ~11,200 lines of
+application code, 7 verification suites. All application areas above exist and
+are exercised; live at the staging URL in `docs/deployment-cpanel.md`.
+
+Two of the security boundaries above are **not yet met**, and both are on the
+plan in `docs/project-status.md`:
+
+- *"Paid enrollment is granted only after server-side verification"* — the three
+  gateway adapters contain no network calls. Every payment is simulated, so
+  nothing is verified against a provider. This is the launch blocker.
+- *"Webhook handling must be idempotent"* — there are no webhooks yet.
+
+The remaining boundaries — server-side authorization on every protected route,
+enrollment-gated meeting URLs and assets, secrets in environment configuration,
+and an LMS database isolated from other projects — are implemented and were
+audited. That audit found and closed two Critical defects, so treat this section
+as load-bearing rather than aspirational.
+
+Current progress and the plan to launch: `docs/project-status.md`.
