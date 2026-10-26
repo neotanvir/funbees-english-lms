@@ -1100,3 +1100,74 @@ The implementation strictly honors project constraints: live checkout flows and 
 ### Final Review Verdict
 
 **`VERDICT: APPROVED`**
+
+
+---
+
+## ZCode Review — Order 009: Release Playbook, Commit Traceability & Incident Triage Audit (Commit dcbaf83)
+
+**Reviewer:** ZCode (Senior Code Reviewer & Security Architect)  
+**Target Commit:** `dcbaf83` (`feat: Order 009 - Authoritative release playbook, artifact commit traceability, and incident triage`)  
+**Repository:** FunBees English LMS (`D:\Projects\FunBees English LMS`)  
+**Verdict:** **`APPROVED`**
+
+---
+
+### Executive Summary
+
+An adversarial architecture, release engineering, and incident response audit was conducted on commit `dcbaf83`, assessing:
+1. **P0 (Authoritative Release Playbook):** Step-by-step execution procedure in `docs/RELEASE.md` for migration `20261026161000_add_password_reset_token`, pre-flight Go/No-Go checks, database verification queries, and disaster reversibility.
+2. **P1 (Artifact Commit Traceability):** Release metadata stamping in `scripts/package-cpanel.ps1` (`.commit-info`, `BUILD_INFO.json`, `public/version.json`), `/api/health`, `/api/version`, and commit-short tagging in `scripts/verify-all.ts`.
+3. **P2 (Incident Triage Runbook):** First 5 diagnostic checks in `docs/RELEASE.md` §4 (Passenger logs, MySQL connection/schema, HTTP gateway status, `.env` integrity, static chunk 404s).
+
+All procedures and code modifications adhere strictly to production-grade deployment standards on cPanel Phusion Passenger, eliminate ambiguous operator steps, and enforce complete release traceability.
+
+---
+
+### Detailed Findings & Code Audit
+
+#### 1. P0: Authoritative Release Playbook (`docs/RELEASE.md`)
+* **Status:** **PASS**
+* **Analysis & Verification:**
+  - **Pre-Flight Go/No-Go Checklist:** Establishes 6 mandatory prerequisites (endpoint responsiveness, clean git worktree, 12/12 test pass, verified zip archive with POSIX paths, `127.0.0.1` database binding, and >=1 GB free disk space).
+  - **Deterministic 6-Step Sequence:**
+    1. Pre-deployment transactional backup via `scripts/backup-db.sh` with `gzip -t` archive verification.
+    2. Database migration via `npx prisma migrate deploy` targeting `PasswordResetToken`, with exact MySQL CLI verification commands and baseline row count assertions (5 users, 3 courses, 76 lessons).
+    3. Bundle deployment with previous `.next` directory preserved (`.next.prev_<timestamp>`) and manifest existence checks (`BUILD_ID`, `server.js`, `.commit-info`).
+    4. Idempotent re-seed via `node prisma/seed.cjs` with `0600` permissions on `.seed-credentials`.
+    5. Graceful worker restart via `touch tmp/restart.txt`.
+    6. Post-deployment smoke check against `/api/health` and critical public/auth routes.
+  - **Reversibility Guarantees & Emergency Rollback:**
+    - Explicitly defines components that are 100% reversible (code bundle and database schema/catalog) vs transient records (in-flight password reset tokens requested during an incident).
+    - Details the exact emergency rollback runbook using `scripts/restore-db.sh "$LATEST_BACKUP" bytemart_funbees --confirm-live-restore` and restoring `.next.prev_<timestamp>`.
+
+#### 2. P1: Commit Traceability Across Packaging & Runtime Endpoints
+* **Status:** **PASS**
+* **Analysis & Verification:**
+  - **Packaging Pipeline (`scripts/package-cpanel.ps1:89-130`):**
+    - Inspects git HEAD to extract full commit SHA, short hash, branch, and UTC build timestamp.
+    - Emits and packages 3 synchronized metadata files: `BUILD_INFO.json`, `.commit-info`, and `public/version.json`.
+    - Enforces strict POSIX path verification with zero Windows backslash separators in the generated zip archive.
+  - **Runtime Version Metadata (`src/lib/version.ts`, `/api/health`, `/api/version`):**
+    - `getVersionInfo()` reads packaged release manifests with clean fallbacks to `git rev-parse`, environment variables, or safe defaults, caching the result in memory.
+    - `/api/health` and `/api/version` surface `commit`, `commitShort`, `branch`, and `buildTimestamp`.
+  - **Test Suite Identification (`scripts/verify-all.ts:129-142`):**
+    - Dynamically resolves git short hash and prefixes the consolidated summary line:  
+      `VERIFY:ALL (<commitShort>) — 12/12 SUITES PASSED (...) -> ALL CHECKS PASSED`.
+
+#### 3. P2: On-Call Incident Triage Runbook (`docs/RELEASE.md` §4)
+* **Status:** **PASS**
+* **Analysis & Verification:**
+  - Structures troubleshooting into the top 5 checks in exact diagnostic order:
+    1. **Passenger / Node Error Log (`stderr.log`):** Identifies uncaught startup exceptions, missing packages, and port binding conflicts.
+    2. **MySQL Connectivity & Schema:** Verifies `127.0.0.1:3306` socket/TCP reachability and asserts `PasswordResetToken` table existence.
+    3. **HTTP Status & Gateway Headers:** Differentiates between application crashes (500), Passenger gateway proxy failures (502/503), and firewall/WAF blocks (403/428).
+    4. **Environment Variables Integrity (`.env`):** Verifies presence of non-empty `DATABASE_URL`, `SESSION_SECRET`, and `NEXT_PUBLIC_SITE_URL`.
+    5. **Static Asset Integrity (`/_next/static/` 404s):** Diagnoses chunk hash drift, permissions (`chmod 755`), and CDN cache staleness.
+  - Concrete remediation actions accompany each failure mode.
+
+---
+
+### Final Review Verdict
+
+**`VERDICT: APPROVED`**
