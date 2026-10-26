@@ -877,3 +877,67 @@ All implementations conform to production standards, eliminate subtle deployment
 ### Final Review Verdict
 
 **`VERDICT: APPROVED`**
+
+
+---
+
+## ZCode Review — Order 006: Database Reliability, Accessibility & Announcements Audit (Commit 0343a9b)
+
+**Reviewer:** ZCode (Senior Code Reviewer & Security Architect)  
+**Target Commit:** `0343a9b` (`feat: Order 006 - DB backup/restore tooling, a11y focus traps, course announcements & notifications`)  
+**Repository:** FunBees English LMS (`D:\Projects\FunBees English LMS`)  
+**Verdict:** **`APPROVED`**
+
+---
+
+### Executive Summary
+
+An independent, adversarial security, reliability, and accessibility audit was executed for commit `0343a9b`, evaluating:
+1. **P0:** Database backup and restore drill tooling (`scripts/backup-db.sh`, `scripts/restore-db.sh`, `docs/deployment-cpanel.md` §6.8).
+2. **P1:** Accessibility remediation (dialog semantics, focus trap, and focus restoration in `mobile-nav.tsx`; form label and alert associations).
+3. **P2:** Course announcements and student notification fanout (`src/lib/announcements.ts`, `src/components/announcement-form.tsx`, student feed on `/student`, `scripts/test-announcements.ts`, and `verify:all` integration).
+
+All implementations are rigorously engineered, adhere to WCAG 2.1 AA accessibility guidelines, incorporate fail-closed authorization boundaries, and provide verified operational disaster recovery procedures.
+
+---
+
+### Adversarial & Architectural Findings
+
+#### 1. P0: Database Backup & Restore Tooling (`scripts/backup-db.sh` & `scripts/restore-db.sh`)
+* **Status:** **PASS**
+* **Analysis & Verification:**
+  - **Connection Parameter Parsing & IPv4 Binding:** Both scripts parse `DATABASE_URL` with fallback to `DB_*` variables, strictly rewriting any `localhost` references to `127.0.0.1` to prevent the cPanel IPv6/Unix-socket resolution bug documented in §6.6.
+  - **cPanel Privilege Compatibility:** `backup-db.sh` includes `--no-tablespaces` alongside `--single-transaction`, `--quick`, `--routines`, and `--triggers`. This prevents failure on shared hosting accounts where the database user lacks `PROCESS` privileges.
+  - **Archive Integrity Verification:** Backup creation asserts that the output file is non-empty (`-s`) and passes a gzip structural test (`gzip -t`). Corrupted or truncated dumps are aborted and removed immediately.
+  - **Active Database Overwrite Guard:** `restore-db.sh` detects if the target database matches the active primary database and strictly refuses to restore unless the explicit `--confirm-live-restore` flag is provided. This prevents catastrophic accidental overwrites during rehearsal drills.
+  - **Post-Restore Table Integrity Check:** Following restore execution, `restore-db.sh` runs a verification query across `User`, `Course`, `Lesson`, and `Enrollment` tables, asserting non-zero records before declaring success.
+  - **Documentation:** `docs/deployment-cpanel.md` §6.8 provides step-by-step instructions for on-demand backups and rehearsal restoration into an isolated test database (`bytemart_funbees_drill`).
+
+#### 2. P1: Accessibility Remediation (`src/components/mobile-nav.tsx` & Forms)
+* **Status:** **PASS**
+* **Analysis & Verification:**
+  - **Modal Dialog Semantics:** The mobile navigation slide-over specifies `role="dialog"`, `aria-modal="true"`, and `aria-label="Mobile Navigation"`.
+  - **Focus Trap Implementation:** `mobile-nav.tsx` captures interactive elements (`a[href]`, `button:not([disabled])`, etc.) and constrains `Tab` and `Shift + Tab` cycling strictly between the first and last focusable elements within the drawer.
+  - **Focus Restoration & Management:** Saves `lastActiveElementRef.current` upon opening, focuses the drawer close button on mount, and restores focus to the hamburger trigger button upon dismissal via `Escape`, backdrop click, or close button.
+  - **Visual & Screen-Reader Cleanliness:** Interactive elements feature explicit `focus-visible:ring-2 focus-visible:ring-amber-500` rings, touch targets meet or exceed 44x44px, and decorative Lucide icons include `aria-hidden="true"`.
+  - **Form Associations:** In `src/components/announcement-form.tsx`, inputs are bound to labels via `htmlFor`/`id`, required fields specify `aria-required="true"`, and error/status alerts declare `role="alert"` / `role="status"` with `aria-live="polite"`.
+
+#### 3. P2: Course Announcements & Student Notification Fanout (`src/lib/announcements.ts`)
+* **Status:** **PASS**
+* **Analysis & Verification:**
+  - **Authorization Boundary:** `createCourseAnnouncement` asserts caller authorization before persisting:
+    ```ts
+    const isAuthorized = user.role === Role.ADMIN || course.instructorId === instructorId;
+    ```
+    Students and non-owner instructors are rejected immediately.
+  - **Notification Fanout:** Upon announcement creation, actively enrolled students (`status: EnrollmentStatus.ACTIVE`) receive fanned-out `Notification` records pointing directly to `/student#announcements`.
+  - **Student Scoping:** `getAnnouncementsForStudent` only queries announcements for courses where the student has an `ACTIVE` enrollment, preventing cross-course information leakage.
+  - **Anti-Tampering:** `markNotificationAsRead` scopes the update condition to `{ id: notificationId, userId }`, preventing students from marking another learner's notifications as read.
+  - **Fail-Closed Queries:** All error handlers in `src/lib/announcements.ts` fail closed, returning empty arrays or `0`.
+  - **Automated Verification:** `scripts/test-announcements.ts` validates authorization rejection, authorized posting, notification fanout, unread count tracking, and anti-tampering (passing 10/10). The suite is integrated into `scripts/verify-all.ts` (11 suites total) and `npm run test:announcements`.
+
+---
+
+### Final Review Verdict
+
+**`VERDICT: APPROVED`**
