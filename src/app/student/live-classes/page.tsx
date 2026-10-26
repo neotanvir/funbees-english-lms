@@ -5,6 +5,11 @@ import Navbar from "@/components/navbar";
 import Footer from "@/components/footer";
 import DashboardHeader from "@/components/dashboard-header";
 
+export const metadata = {
+  title: "Live Classes Schedule — FunBees English LMS",
+  description: "Join upcoming live interactive speaking and IELTS preparation sessions.",
+};
+
 export default async function StudentLiveClassesPage() {
   const user = await requireUser();
   const liveClasses = await getLiveClassesForUser(user);

@@ -22,6 +22,11 @@ import {
   ExternalLink,
 } from "lucide-react";
 
+export const metadata = {
+  title: "Instructor Dashboard — FunBees English LMS",
+  description: "Manage your authored courses, curriculum modules, scheduled live classes, and student Q&A discussions.",
+};
+
 export default async function InstructorDashboardPage() {
   const user = await requireUser([Role.INSTRUCTOR, Role.ADMIN]);
 

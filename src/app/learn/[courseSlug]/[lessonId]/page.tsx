@@ -14,6 +14,14 @@ interface LearnPageProps {
   }>;
 }
 
+export async function generateMetadata({ params }: LearnPageProps) {
+  const { courseSlug } = await params;
+  return {
+    title: `Lesson Room — FunBees English LMS`,
+    description: "Interactive video lesson, notes, and discussions on FunBees English LMS.",
+  };
+}
+
 export default async function LearnLessonPage({ params }: LearnPageProps) {
   const { courseSlug, lessonId } = await params;
   const user = await getCurrentUser();

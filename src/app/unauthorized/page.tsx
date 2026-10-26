@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { ShieldAlert, ArrowLeft } from "lucide-react";
 
+export const metadata = {
+  title: "Access Denied (403) — FunBees English LMS",
+  description: "You do not have permission to access this resource.",
+};
+
 export default function UnauthorizedPage() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 text-center">

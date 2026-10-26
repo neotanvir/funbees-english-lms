@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getCurrentUser, AuthUser } from "@/lib/auth/server";
-import { User, LogIn, LayoutDashboard } from "lucide-react";
+import { LogIn, LayoutDashboard } from "lucide-react";
+import { MobileNav } from "@/components/mobile-nav";
 
 export async function Navbar({ user: initialUser }: { user?: AuthUser | null } = {}) {
   const user = initialUser !== undefined ? initialUser : await getCurrentUser();
@@ -46,11 +47,12 @@ export async function Navbar({ user: initialUser }: { user?: AuthUser | null } =
           </nav>
         </div>
 
-        <div className="flex items-center gap-3">
+        {/* Desktop Auth Actions */}
+        <div className="hidden sm:flex items-center gap-3">
           {user ? (
             <Link
               href={dashboardHref}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-amber-600"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-amber-600 transition"
             >
               <LayoutDashboard className="h-3.5 w-3.5" />
               Dashboard ({user.name.split(" ")[0]})
@@ -59,20 +61,26 @@ export async function Navbar({ user: initialUser }: { user?: AuthUser | null } =
             <>
               <Link
                 href="/auth/login"
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
               >
                 <LogIn className="h-3.5 w-3.5 text-slate-500" />
                 Sign In
               </Link>
               <Link
                 href="/auth/register"
-                className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-amber-600"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-amber-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-amber-600 transition"
               >
                 Get Started
               </Link>
             </>
           )}
         </div>
+
+        {/* Mobile Navigation Drawer */}
+        <MobileNav
+          user={user ? { name: user.name, role: user.role } : null}
+          dashboardHref={dashboardHref}
+        />
       </div>
     </header>
   );

@@ -6,6 +6,11 @@ import { verifyAndCompleteEnrollment } from "@/lib/payments";
 import { getCurrentUser } from "@/lib/auth/server";
 import { CheckCircle2, AlertCircle, ArrowRight, BookOpen } from "lucide-react";
 
+export const metadata = {
+  title: "Payment Status — FunBees English LMS",
+  description: "Verification status of your course payment transaction.",
+};
+
 export default async function CheckoutCallbackPage({
   searchParams,
 }: {

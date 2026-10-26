@@ -11,6 +11,21 @@ interface CertificatePageProps {
   }>;
 }
 
+export async function generateMetadata({ params }: CertificatePageProps) {
+  const { certificateId } = await params;
+  const cert = await getCertificateById(certificateId);
+  if (!cert || !cert.isVerified) {
+    return {
+      title: "Certificate Verification — FunBees English LMS",
+      description: "Verify authentic student course completion certificates issued by FunBees English LMS.",
+    };
+  }
+  return {
+    title: `Verified Certificate: ${cert.studentName} — FunBees English LMS`,
+    description: `Official verified certificate of completion for ${cert.courseTitle} awarded to ${cert.studentName}.`,
+  };
+}
+
 export default async function CertificateVerificationPage({ params }: CertificatePageProps) {
   const { certificateId } = await params;
   const user = await getCurrentUser();

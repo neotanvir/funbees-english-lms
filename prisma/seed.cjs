@@ -38,6 +38,180 @@ const LESSON_PATTERN = [
   { suffix: "Applied Drill", duration: 840, isFree: false },
 ];
 
+const SPOKEN_MODULE1_LESSONS = [
+  {
+    title: "Foundations of Fluency - The Mechanics of Clear Pronunciation",
+    durationSec: 900,
+    isFree: true,
+    videoProvider: "YOUTUBE_UNLISTED",
+    videoUrl: "https://www.youtube.com/watch?v=ba-HMvLn_Ec",
+    content: `# Lesson 1: The Mechanics of Clear Pronunciation & Phonemic Awareness
+
+Welcome to the **Complete Spoken English & Fluency Accelerator**. In this foundational lesson, Cambridge-certified trainer Tanvir Ahmad introduces the physiological sound mechanics of standard English pronunciation.
+
+---
+
+### 1. The English Sound System vs. Bengali Phonetics
+Many Bengali speakers struggle with English pronunciation not because of vocabulary limitations, but because the Bengali language lacks specific consonant points of articulation present in English:
+- **/v/ vs. /b/:** English **/v/** is a voiced labiodental fricative (top teeth lightly touching the bottom lip, creating a steady buzz). In contrast, Bengali 'ভ' is bilabial (both lips meeting).
+- **/f/ vs. /p/:** English **/f/** is voiceless labiodental. Avoid pronouncing "fan" as "pan".
+- **/w/ vs. /v/:** Rounded lips for /w/ ("water", "window") versus teeth-on-lip contact for /v/ ("voice", "victory").
+
+---
+
+### 2. The Schwa (/ə/): The Most Important Sound in English
+English is a **stress-timed** language, whereas Bengali is **syllable-timed**. In unstressed syllables, vowels reduce to the neutral **schwa (/ə/)**:
+- **"About"** is pronounced \`/əˈbaʊt/\` (not *aa-bout*).
+- **"Doctor"** ends with \`/tə/\` (not *dock-tor*).
+- **"Banana"** is \`/bəˈnæn.ə/\`.
+
+Mastering the schwa instantly eliminates rigid, unnatural rhythm from your speech.
+
+---
+
+### 3. Guided Shadowing Drill
+Listen to the audio reference and repeat aloud immediately, matching pitch and breath pauses:
+> *"Clear communication is not about adopting a foreign accent; it is about delivering your ideas with precision, clarity, and steady rhythm."*
+
+**Practice Focus:**
+1. Keep the lips relaxed.
+2. Emphasize the stressed syllables: *com-mu-ni-**CA**-tion*, *pre-**CI**-sion*, ***RHY**-thm*.
+3. Record yourself on your phone and listen back to detect syllable clipping.
+
+---
+
+### 4. Interactive Homework Exercise
+- Download the attached **FunBees Phonetic IPA Chart & Articulation Guide (PDF)**.
+- Record a 60-second voice note introducing yourself and your professional goals.
+- Share your recording in the lesson discussion forum below for tutor feedback.`,
+    material: {
+      title: "FunBees-Phonetics-Articulation-Guide.pdf",
+      fileUrl: "/materials/spoken-english/module1-phonetics-guide.pdf",
+      fileSizeBytes: 2450000,
+    },
+  },
+  {
+    title: "Foundations of Fluency - Rhythm, Word Stress & Sentence Linking",
+    durationSec: 1020,
+    isFree: false,
+    videoProvider: "YOUTUBE_UNLISTED",
+    videoUrl: "https://www.youtube.com/watch?v=1n_jJ3q4u3Y",
+    content: `# Lesson 2: Rhythm, Word Stress & Sentence Linking
+
+Fluency is determined by how smoothly your words connect together in continuous speech. In this lesson, we break down word-level stress and the rules of natural connected speech.
+
+---
+
+### 1. Content Words vs. Function Words
+In spoken English, you do **not** pronounce every word with equal volume or length:
+- **Content Words (Stressed):** Nouns, main verbs, adjectives, adverbs (*"She **bought** a **new** **laptop** **yesterday**."*)
+- **Function Words (Reduced/Unstressed):** Prepositions, articles, auxiliary verbs, pronouns (*"She was **at** the **bank** **for** an **hour**."*)
+
+---
+
+### 2. The Three Rules of Connected Speech
+Native speakers do not pause between every word; they connect them:
+1. **Consonant to Vowel Linking:** *"Hold on"* sounds like *"Hol-don"*. *"Check it out"* becomes *"Che-ki-tout"*.
+2. **Intrusive Sounds (/j/, /w/, /r/):**
+   - After /iː/ or /eɪ/: *"I agree"* -> *"I-(y)-agree"*.
+   - After /uː/ or /oʊ/: *"Go out"* -> *"Go-(w)-out"*.
+3. **Elision (Dropping Sounds):** In fast speech, the /t/ or /d/ between two consonants is dropped: *"next door"* -> *"nex-door"*, *"last night"* -> *"las-night"*.
+
+---
+
+### 3. Sentence Linking Drill
+Read the following sentence aloud as one continuous flow of breath:
+> *"I would have called you earlier, but I was caught up in a meeting with the overseas clients."*
+
+Notice how *"would have"* contracts to */ˈwʊd.əv/* and *"caught up in a"* flows seamlessly: */kɔː-tʌ-pɪ-nə/*.
+
+---
+
+### 4. Self-Assessment Task
+Complete the accompanying **Word Stress & Sentence Linking Worksheet**. Mark the primary stress on the 20 target vocabulary words before your next live class session.`,
+    material: {
+      title: "Word-Stress-and-Sentence-Linking-Worksheet.pdf",
+      fileUrl: "/materials/spoken-english/module1-sentence-linking.pdf",
+      fileSizeBytes: 1850000,
+    },
+  },
+  {
+    title: "Foundations of Fluency - Overcoming Hesitation & Eliminating Mental Translation",
+    durationSec: 840,
+    isFree: false,
+    videoProvider: "YOUTUBE_UNLISTED",
+    videoUrl: "https://www.youtube.com/watch?v=ba-HMvLn_Ec",
+    content: `# Lesson 3: Overcoming Hesitation & Eliminating Mental Translation
+
+The #1 reason Bangladeshi learners pause awkwardly mid-sentence is the **mental translation bottleneck**: formulating a sentence in Bengali, translating the grammar rules, and then speaking English.
+
+---
+
+### 1. The Cognitive Translation Trap
+When you translate from Bengali to English in real time:
+- Bengali follows **Subject-Object-Verb (SOV)**: *"আমি ভাত খাই"* (I rice eat).
+- English follows **Subject-Verb-Object (SVO)**: *"I eat rice"*.
+This syntactic conflict causes cognitive freeze when you attempt complex professional sentences under pressure.
+
+---
+
+### 2. The Fix: Learn in Lexical Chunks
+Stop memorizing isolated words. Learn fixed multi-word phrases (chunks):
+- Instead of memorizing *"opinion"*, learn: *"From my perspective..."*, *"In my experience..."*, *"If you ask me..."*.
+- Instead of memorizing *"agree"*, learn: *"I couldn't agree more"*, *"You hit the nail on the head"*.
+
+When you store language in chunks, your brain retrieves entire fluent phrases automatically without grammatical assembly.
+
+---
+
+### 3. The 3-Second Conversational Bridge
+When you need time to organize your thoughts during an interview or presentation, use conversational bridge phrases instead of silent pauses or vocal fillers (*"ummm", "uhhh"*):
+- *"That is an intriguing question, let me consider that for a second..."*
+- *"To put that into context..."*
+- *"The key takeaway from that experience is..."*
+
+---
+
+### 4. Daily Habit: Monologue Practice
+Spend 5 minutes each morning describing your immediate surroundings or your schedule for the day aloud in English. Do not stop to correct mistakes; prioritize continuous flow over perfection.`,
+  },
+  {
+    title: "Foundations of Fluency - Spontaneous Self-Introduction & Daily Conversational Mastery",
+    durationSec: 960,
+    isFree: false,
+    videoProvider: "YOUTUBE_UNLISTED",
+    videoUrl: "https://www.youtube.com/watch?v=1n_jJ3q4u3Y",
+    content: `# Lesson 4: Spontaneous Self-Introduction & Daily Conversational Mastery
+
+In this final lesson of Module 1, we synthesize phonetics, linking rhythm, and chunking into a structured, compelling personal and professional introduction.
+
+---
+
+### 1. The 3-Stage Professional Introduction Blueprint
+A weak introduction sounds like a resume recital: *"My name is... I completed my degree in... I work at..."*.
+A compelling introduction follows the **Hook - Impact - Passion** formula:
+1. **The Hook:** Name and current role delivered with clear articulation and active tone.
+2. **The Impact (What You Solve):** Focus on what you accomplish rather than just your job title (*"I help cross-functional engineering teams communicate technical roadmaps clearly."*).
+3. **The Engagement Question:** Throw the conversation back to your listener (*"What has your team's focus been this quarter?"*).
+
+---
+
+### 2. Conversational Pitch Sample
+> *"Hello everyone, I'm Tanvir. Over the past five years, I've worked in corporate communications, helping university graduates develop professional English fluency. Outside of coaching, I'm passionate about cognitive linguistics and curriculum design. It's fantastic to connect with everyone here today."*
+
+---
+
+### 3. Module 1 Synthesis Checklist
+Before taking the Module 1 Comprehension Quiz:
+- [x] Can you differentiate /v/ and /b/ without teeth hesitation?
+- [x] Are you applying the schwa (/ə/) in unstressed syllables?
+- [x] Are you using at least 3 conversational bridge phrases instead of awkward silences?
+- [x] Have you drafted and spoken aloud your 60-second introduction using the 3-part blueprint?
+
+Proceed to the **Module 1 Mastery Quiz** to unlock your progression towards the verified FunBees certificate.`,
+  },
+];
+
 const INSTRUCTORS = [
   {
     email: "tanvir.instructor@funbees.test",
@@ -154,9 +328,51 @@ async function upsertUser({ email, name, role, headline, bio, passwordHash }) {
 }
 
 async function seedCurriculum(course, spec) {
-  const existing = await prisma.module.count({ where: { courseId: course.id } });
-  if (existing > 0) {
-    console.log(`    curriculum already present (${existing} modules) - left untouched`);
+  const existingModules = await prisma.module.findMany({
+    where: { courseId: course.id },
+    orderBy: { order: "asc" },
+    include: { lessons: { orderBy: { order: "asc" } } },
+  });
+
+  if (existingModules.length > 0) {
+    if (course.slug === "spoken-english-fluency-accelerator") {
+      const mod1 = existingModules[0];
+      if (mod1 && mod1.lessons.length >= SPOKEN_MODULE1_LESSONS.length) {
+        console.log("    enhancing Module 1 lessons for Spoken English Accelerator...");
+        for (let i = 0; i < SPOKEN_MODULE1_LESSONS.length; i++) {
+          const lessonSpec = SPOKEN_MODULE1_LESSONS[i];
+          const lesson = mod1.lessons[i];
+          await prisma.lesson.update({
+            where: { id: lesson.id },
+            data: {
+              title: lessonSpec.title,
+              durationSec: lessonSpec.durationSec,
+              isFree: lessonSpec.isFree,
+              videoProvider: lessonSpec.videoProvider,
+              videoUrl: lessonSpec.videoUrl,
+              content: lessonSpec.content,
+            },
+          });
+
+          if (lessonSpec.material) {
+            const existingMat = await prisma.learningMaterial.findFirst({
+              where: { lessonId: lesson.id, title: lessonSpec.material.title },
+            });
+            if (!existingMat) {
+              await prisma.learningMaterial.create({
+                data: {
+                  lessonId: lesson.id,
+                  title: lessonSpec.material.title,
+                  fileUrl: lessonSpec.material.fileUrl,
+                  fileSizeBytes: lessonSpec.material.fileSizeBytes,
+                },
+              });
+            }
+          }
+        }
+      }
+    }
+    console.log(`    curriculum already present (${existingModules.length} modules) - preserved`);
     return;
   }
 
@@ -169,18 +385,33 @@ async function seedCurriculum(course, spec) {
 
     for (let l = 0; l < LESSON_PATTERN.length; l++) {
       const pattern = LESSON_PATTERN[l];
-      await prisma.lesson.create({
+      const isSpokenMod1 = course.slug === "spoken-english-fluency-accelerator" && m === 0;
+      const richSpec = isSpokenMod1 ? SPOKEN_MODULE1_LESSONS[l] : null;
+
+      const createdLesson = await prisma.lesson.create({
         data: {
           moduleId: createdModule.id,
-          title: `${moduleTitle} - ${pattern.suffix}`,
+          title: richSpec ? richSpec.title : `${moduleTitle} - ${pattern.suffix}`,
           order: l + 1,
-          // First lesson of the first module is the public preview.
-          isFree: m === 0 && l === 0,
-          durationSec: pattern.duration,
-          videoProvider: "NONE",
-          content: `Lesson notes for "${moduleTitle} - ${pattern.suffix}". Staging seed content.`,
+          isFree: richSpec ? richSpec.isFree : (m === 0 && l === 0),
+          durationSec: richSpec ? richSpec.durationSec : pattern.duration,
+          videoProvider: richSpec ? richSpec.videoProvider : "NONE",
+          videoUrl: richSpec ? richSpec.videoUrl : null,
+          content: richSpec ? richSpec.content : `Lesson notes for "${moduleTitle} - ${pattern.suffix}". Staging seed content.`,
         },
       });
+
+      if (richSpec && richSpec.material) {
+        await prisma.learningMaterial.create({
+          data: {
+            lessonId: createdLesson.id,
+            title: richSpec.material.title,
+            fileUrl: richSpec.material.fileUrl,
+            fileSizeBytes: richSpec.material.fileSizeBytes,
+          },
+        });
+      }
+
       lessonCount++;
     }
   }

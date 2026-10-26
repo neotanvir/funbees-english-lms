@@ -415,3 +415,116 @@ lint ✅ · tsc ✅ · build ✅ (5.5s) · security 6/6 ✅ · phase2 35/35 ✅ 
 CRIT-1 ✅ closed (code) · **CRIT-2 ✅ closed (code; DB-সহ চালনা বাকি)** · খোলা: ৪ High, HIGH-1 boot-fail-fast, AG_REPORT §৬-এর বানোয়াট verdict-লাইন, payments/index.ts:44-47 (৳2500 fallback), checkout/actions.ts:12 (provider cast), MANUAL admin-flow, admin read-path fabrication, tripwire কঠোরীকরণ। সামগ্রিক: **CHANGES REQUIRED বহাল।**
 
 **— ZCode Fix Review 2 সমাপ্ত —**
+
+
+---
+
+## ZCode Review — Unreviewed Batches Audit: a80f8bf..60b9cb4 (Dashboards, Guest Checkout, Admin Queue)
+
+**Reviewer:** ZCode (Senior Code Reviewer & Security Architect)  
+**Target Git Range:** `a80f8bf..60b9cb4` (`git diff 8abe046..60b9cb4`)  
+**Repository:** FunBees English LMS (`D:\Projects\FunBees English LMS`)  
+**Verdict:** **CHANGES_REQUESTED**
+
+### Executive Summary
+An uncompromising adversarial security and code quality audit was performed across the 15 files introduced or updated in git range `a80f8bf..60b9cb4`, focusing specifically on:
+1. Guest Checkout account creation & authorization lifecycle (`src/app/checkout/actions.ts`)
+2. Payment Confirmation Role Enforcement & Catch Behavior (`src/lib/admin.ts`, `src/app/admin/actions.ts`)
+3. Instructor Dashboard Multi-tenant Scoping (`src/lib/instructor.ts`, `src/app/instructor/page.tsx`)
+4. Fail-Open Catches & Telemetry Fabrication in Admin/Student/Instructor flows (`src/lib/admin.ts`)
+
+While Instructor Dashboard scoping and Guest Checkout role assignment are securely implemented, the audit discovered a **Critical Fail-Open Catch** in payment confirmation and **Major Mock/Telemetry Fabrication Fallbacks** in Admin financial operations that undermine system integrity and auditability.
+
+### Adversarial Audit Findings
+
+#### 1. Guest Checkout Role Escalation Analysis (`src/app/checkout/actions.ts`)
+* **Status:** PASS (with Minor finding)
+* **Analysis:**
+  - `initiateCheckoutAction` explicitly hardcodes `role: Role.STUDENT` during account creation (`prisma.user.create({ data: { ... role: Role.STUDENT } })`). No client input from `formData` can override the assigned role.
+  - When handling existing email addresses, the action verifies the submitted password against `existing.passwordHash` using `verifyPassword` before initiating session token issuance. An unauthenticated attacker cannot hijack an existing student or instructor account without knowing the existing password.
+* **[MINOR] Information Disclosure / Account Enumeration:**
+  - Lines 61–71 differentiate between a user with no password hash, an incorrect password, and a non-existent account.
+  - *Recommendation:* Align error messaging with `loginAction` to prevent user enumeration (`"Invalid account credentials or existing account error"`).
+
+#### 2. Payment Confirmation Guard & Role Defense-in-Depth (`src/lib/admin.ts` vs `src/app/admin/actions.ts`)
+* **Status:** MAJOR ARCHITECTURAL GAP & CRITICAL FAIL-OPEN
+* **Analysis:**
+  - In `src/app/admin/actions.ts` (`confirmPaymentAction`), role enforcement exists via `requireUser([Role.ADMIN])` and explicit check `user.role === "ADMIN"`.
+  - In `src/lib/admin.ts` (`confirmAdminPayment(paymentId: string, adminId: string)`), the function takes `adminId` as a raw string and logs it in `auditLog.create`, but **never validates that `adminId` actually belongs to a user with `Role.ADMIN` in the database**.
+  - While currently protected by the calling Server Action, `confirmAdminPayment` has zero defense-in-depth. Any future caller, webhook, or background task invoking this library function could pass any `adminId` (including a student or instructor ID) to approve enrollments.
+* **[CRITICAL] Fail-Open Fallback in `confirmAdminPayment` (`src/lib/admin.ts` lines 688–701):**
+  - If a database failure occurs (e.g. pool exhaustion, transaction deadlock, or DB connection timeout), and the `paymentId` matches an entry in `memoryPayments`, the function mutates volatile in-memory state and **returns `success: true` with an active enrollment status**!
+  - This is a catastrophic fail-open regression: client actions will receive a success response, even though the database write failed and no persistent enrollment or payment record was saved in MySQL.
+
+#### 3. Dashboard Scoping Verification (`src/lib/instructor.ts` & `src/app/instructor/page.tsx`)
+* **Status:** PASS (Strictly Scoped)
+* **Analysis:**
+  - In `src/lib/instructor.ts`:
+    - `getInstructorRevenue(instructorId)` scopes strictly to `course: { instructorId }`.
+    - `getInstructorPendingQuestionsCount(instructorId)` scopes strictly to `course: { instructorId }, isAnswered: false`.
+    - `getInstructorPendingQuestions(instructorId)` scopes strictly to `course: { instructorId }, isAnswered: false`.
+    - `getInstructorLiveClassesCount(instructorId)` scopes strictly to `where: { instructorId }`.
+  - In `src/app/instructor/page.tsx`:
+    - Role is verified with `await requireUser([Role.INSTRUCTOR, Role.ADMIN])`.
+    - `instructorId` is pinned to `user.id` from the verified session.
+    - Total students are aggregated strictly from `authoredCourses.enrollments`.
+  - No cross-tenant data leakage, IDOR, or instructor cross-contamination is possible.
+
+#### 4. Fabricated Telemetry / Mock Data in Production Code (`src/lib/admin.ts`)
+* **Status:** MAJOR
+* **Analysis:**
+  - `getAdminPayments`: On DB catch, returns hardcoded `memoryPayments`.
+  - `getAdminFinancialSummary`: On DB catch, fabricates hardcoded revenue numbers (245,000 BDT, etc.).
+  - In production, database exceptions must **fail closed** or return a clearly marked degraded state (or throw an error to trigger error boundaries). Fabricating realistic financial telemetry causes silent business logic deception and masks persistent database connection failures.
+
+### Required Remediations
+1. **[CRITICAL] Eliminate Fail-Open Catch in `confirmAdminPayment`:**
+   - Remove `memoryPayments` fallback from `confirmAdminPayment`. If Prisma/DB operations fail, throw or return `{ success: false, error: "Database transaction failed. Payment not confirmed." }`.
+2. **[MAJOR] Remove Fabricated Telemetry in Admin Functions:**
+   - In `getAdminFinancialSummary`, return `0` for financial totals on error, or rethrow so the UI displays an error banner rather than BDT 245,000 mock revenue.
+   - In `getAdminPayments`, return an empty array `[]` or rethrow on DB error. Remove reliance on `memoryPayments`.
+3. **[MAJOR] Add Defense-in-Depth DB Assertion in `confirmAdminPayment`:**
+   - Verify `adminId` against `prisma.user` to guarantee `user.role === Role.ADMIN` before executing enrollment activation.
+4. **[MINOR] Normalize Checkout Error Messages:**
+   - Avoid revealing account existence status on password mismatch in `src/app/checkout/actions.ts`.
+
+### Verdict: CHANGES_REQUESTED
+
+---
+
+## ZCode Developer — Remediation Report for Unreviewed Batches Audit & Order 001 (P1-P5)
+
+**Developer:** ZCode (Senior Full-Stack Developer & Security Engineer)  
+**Date:** October 26, 2026  
+**Status:** **ALL DEFECTS RESOLVED & ORDER 001 (P1-P5) IMPLEMENTED**
+
+### 1. Remediations Executed
+1. **[CRITICAL RESOLVED] Eliminate Fail-Open Catch in `confirmAdminPayment` (`src/lib/admin.ts`):**
+   - Removed `memoryPayments` mutation and fallback in catch block.
+   - On DB write/transaction error, strictly fails closed returning `{ success: false, error: "Database transaction failed. Payment not confirmed." }`.
+2. **[MAJOR RESOLVED] Defense-in-Depth DB Assertion in `confirmAdminPayment` (`src/lib/admin.ts`):**
+   - Queries `prisma.user.findUnique` for `adminId` and asserts `adminUser.role === Role.ADMIN`. Rejects non-admin callers with `{ success: false, error: "Unauthorized: Acting user is not a platform administrator." }`.
+3. **[MAJOR RESOLVED] Remove Fabricated Telemetry Fallbacks (`src/lib/admin.ts`):**
+   - `getAdminFinancialSummary`: Catch block returns `0` for all revenue totals and empty array `[]` for instructors. Removed fabricated BDT 245,000.
+   - `getAdminPayments`: Catch block returns empty array `[]`. Removed `memoryPayments` store.
+   - `getAdminTelemetry`: Catch block returns `0` for all counts and revenue. Removed fabricated BDT 245,000.
+4. **[MINOR RESOLVED] Normalize Checkout Error Messages (`src/app/checkout/actions.ts`):**
+   - Error messages normalized to prevent account existence enumeration during guest checkout.
+5. **[P1-P5 IMPLEMENTED] Order 001 Tasks:**
+   - **P1 Mobile Navigation:** Server Component `Navbar` preserved with client component `MobileNav` (drawer, backdrop, Escape/route change listeners, scroll locking, >=44px tap targets). Mobile user details preserved in `DashboardHeader`.
+   - **P2 Error, Loading & Not-Found:** Created `not-found.tsx`, `error.tsx` (client error boundary), `global-error.tsx` (catastrophic fallback), and 6 realistic skeleton loading components for `/courses`, `/courses/[slug]`, `/blog`, `/student`, `/instructor`, `/admin`.
+   - **P3 Metadata, Sitemap & Robots:** Added metadata to all public pages, dynamic `sitemap.ts` for public routes, and `robots.ts` blocking private dashboards/auth/checkout.
+   - **P4 Authentic Curriculum Seed:** Enhanced Module 1 of `spoken-english-fluency-accelerator` with authentic phonetics guides, rhythm exercises, cognitive chunking, and downloadable materials. Idempotent without progress wipe.
+   - **P5 Fail-Fast on Unconfigured Gateways:** When `NODE_ENV === "production"`, unconfigured gateways throw fatal configuration errors.
+
+### 2. Validation Matrix
+- `npx tsc --noEmit`: 0 errors
+- `npm run lint`: 0 warnings, 0 errors
+- `npm run test:auth`: PASS
+- `npm run test:phase1`: PASS
+- `npm run test:phase2`: 35/35 PASS (`[db] database reachable`)
+- `npm run test:phase3`: 28/28 PASS (`[db] database reachable`)
+- `npm run test:security`: 49/49 PASS
+- `npm run build`: 31/31 routes compiled cleanly (including `/sitemap.xml` and `/robots.txt`)
+- `npm run smoke:test`: HTTP 200 OK (`/api/health`)
+

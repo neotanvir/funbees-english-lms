@@ -8,6 +8,14 @@ import Footer from "@/components/footer";
 import { initiateCheckoutAction } from "@/app/checkout/actions";
 import { ShieldCheck, ArrowLeft, CheckCircle, Lock, User as UserIcon, Mail } from "lucide-react";
 
+export async function generateMetadata({ params }: { params: Promise<{ courseId: string }> }) {
+  const { courseId } = await params;
+  return {
+    title: "Secure Course Checkout — FunBees English LMS",
+    description: "Complete your course enrollment with bKash, Nagad, or credit card.",
+  };
+}
+
 export default async function CheckoutPage({
   params,
 }: {

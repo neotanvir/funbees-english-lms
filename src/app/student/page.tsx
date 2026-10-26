@@ -21,6 +21,11 @@ interface ParsedCertificate {
   issuedAt: string;
 }
 
+export const metadata = {
+  title: "Student Dashboard — FunBees English LMS",
+  description: "Track your enrolled courses, lesson completion, live class schedule, and earned certificates.",
+};
+
 export default async function StudentDashboardPage() {
   const user = await requireUser([Role.STUDENT, Role.ADMIN]);
 

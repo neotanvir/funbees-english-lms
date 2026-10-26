@@ -22,6 +22,22 @@ export function getPaymentAdapter(provider: PaymentProvider): PaymentGatewayAdap
 }
 
 /**
+ * Ensures that if running in production, no automated payment gateway is unconfigured.
+ * Prevents booting or accepting transactions with unconfigured mock fallbacks.
+ */
+export function assertGatewayConfigured(provider: PaymentProvider): void {
+  if (provider === PaymentProvider.MANUAL) {
+    return; // Manual payment requires platform administrator verification
+  }
+  const adapter = getPaymentAdapter(provider);
+  if (process.env.NODE_ENV === "production" && !adapter.isConfigured()) {
+    throw new Error(
+      `[FATAL CONFIGURATION ERROR] Payment provider ${provider} lacks required API credentials in production environment.`
+    );
+  }
+}
+
+/**
  * Initiates an order with server-calculated price from the database.
  * NEVER trusts client-submitted amounts.
  */
@@ -30,6 +46,9 @@ export async function createPaymentOrder(
   courseId: string,
   provider: PaymentProvider
 ): Promise<{ paymentId: string; result: PaymentInitiationResult }> {
+  // Fail fast: refuse unconfigured gateway in production
+  assertGatewayConfigured(provider);
+
   // 1. Fetch authentic course fee from database
   let course: { id: string; title: string; price: unknown } | null = null;
   try {
@@ -182,6 +201,9 @@ export async function verifyAndCompleteEnrollment(
         "Offline bank transfers are confirmed by an administrator before access is granted.",
     };
   }
+
+  // Fail fast in production if automated gateway is unconfigured
+  assertGatewayConfigured(provider);
 
   const adapter = getPaymentAdapter(provider);
   const verification: EnrollmentVerificationOutcome = {

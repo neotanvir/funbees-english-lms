@@ -3,6 +3,7 @@ import { Footer } from "@/components/footer";
 
 export const metadata = {
   title: "Privacy Policy — FunBees English LMS",
+  description: "Learn how FunBees English collects, uses, and safeguards learner personal information.",
 };
 
 export default function PrivacyPage() {

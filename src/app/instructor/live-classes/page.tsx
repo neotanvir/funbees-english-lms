@@ -7,6 +7,11 @@ import Footer from "@/components/footer";
 import DashboardHeader from "@/components/dashboard-header";
 import InstructorLiveClassClient from "@/components/instructor-live-class-client";
 
+export const metadata = {
+  title: "Instructor Live Class Studio — FunBees English LMS",
+  description: "Schedule, host, and manage real-time video classrooms for your enrolled students.",
+};
+
 export default async function InstructorLiveClassesPage() {
   const user = await requireUser([Role.INSTRUCTOR, Role.ADMIN]);
 

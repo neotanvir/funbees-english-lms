@@ -60,14 +60,14 @@ export async function initiateCheckoutAction(formData: FormData): Promise<void> 
 
     if (existing) {
       if (!existing.passwordHash) {
-        throw new Error("An account with this email exists without a password. Please sign in via the login page.");
+        throw new Error("Unable to proceed with direct checkout. Please sign in via the login page.");
       }
       if (!existing.isActive) {
         throw new Error("This account has been disabled. Please contact support.");
       }
       const isValid = await verifyPassword(password, existing.passwordHash);
       if (!isValid) {
-        throw new Error("An account with this email already exists and the password entered is incorrect. Please sign in or check your credentials.");
+        throw new Error("Invalid credentials provided. Please check your password or sign in with your existing account.");
       }
 
       await setSessionCookie({

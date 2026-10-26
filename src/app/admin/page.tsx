@@ -12,6 +12,11 @@ import {
 } from "@/lib/admin";
 import AdminConsoleClient from "@/components/admin-console-client";
 
+export const metadata = {
+  title: "Super Admin Console — FunBees English LMS",
+  description: "Platform administration: manage courses, users, sales confirmation, and financial telemetry.",
+};
+
 export default async function AdminDashboardPage() {
   const user = await requireUser([Role.ADMIN]);
 

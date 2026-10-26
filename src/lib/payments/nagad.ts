@@ -20,17 +20,16 @@ export class NagadAdapter implements PaymentGatewayAdapter {
 
   public async initiatePayment(order: PaymentOrder): Promise<PaymentInitiationResult> {
     if (!this.isConfigured()) {
-      if (process.env.NODE_ENV !== "production") {
-        return {
-          success: true,
-          gatewayPaymentRef: `nagad_demo_ref_${order.orderId}`,
-          gatewayRedirectUrl: `/checkout/callback?provider=NAGAD&paymentId=${order.orderId}&demo=true`,
-          isMockDemo: true,
-        };
+      if (process.env.NODE_ENV === "production") {
+        throw new Error(
+          "[FATAL CONFIGURATION ERROR] Nagad gateway is unconfigured in production environment. Missing merchant API keys."
+        );
       }
       return {
-        success: false,
-        errorMessage: "Nagad gateway is NOT CONFIGURED on this server.",
+        success: true,
+        gatewayPaymentRef: `nagad_demo_ref_${order.orderId}`,
+        gatewayRedirectUrl: `/checkout/callback?provider=NAGAD&paymentId=${order.orderId}&demo=true`,
+        isMockDemo: true,
       };
     }
 
@@ -43,19 +42,17 @@ export class NagadAdapter implements PaymentGatewayAdapter {
 
   public async verifyTransaction(params: PaymentVerificationParams): Promise<PaymentVerificationResult> {
     if (!this.isConfigured()) {
-      if (process.env.NODE_ENV !== "production") {
-        return {
-          isVerified: true,
-          status: PaymentStatus.COMPLETED,
-          transactionId: params.transactionId || `TRX_NAGAD_${Date.now()}`,
-          gatewayRef: params.gatewayRef || `NAGAD_REF_${params.paymentId}`,
-          rawAuditResponse: JSON.stringify({ note: "DEMO_NAGAD_MOCK_VERIFIED" }),
-        };
+      if (process.env.NODE_ENV === "production") {
+        throw new Error(
+          "[FATAL CONFIGURATION ERROR] Nagad gateway verification called while unconfigured in production environment."
+        );
       }
       return {
-        isVerified: false,
-        status: PaymentStatus.FAILED,
-        failureReason: "Nagad credentials missing.",
+        isVerified: true,
+        status: PaymentStatus.COMPLETED,
+        transactionId: params.transactionId || `TRX_NAGAD_${Date.now()}`,
+        gatewayRef: params.gatewayRef || `NAGAD_REF_${params.paymentId}`,
+        rawAuditResponse: JSON.stringify({ note: "DEMO_NAGAD_MOCK_VERIFIED" }),
       };
     }
 

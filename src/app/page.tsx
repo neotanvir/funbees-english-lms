@@ -17,6 +17,11 @@ import { Footer } from "@/components/footer";
 import { getPublishedCourses } from "@/lib/courses";
 import { getAllPosts } from "@/lib/blog";
 
+export const metadata = {
+  title: "FunBees English LMS — Learn Spoken English & IELTS Online",
+  description: "Master spoken English fluency, IELTS Academic & General Band 7.5+, and grammar foundations with Cambridge-certified instructors in Bangladesh.",
+};
+
 export default async function HomePage() {
   const [courses, blogPosts] = await Promise.all([
     getPublishedCourses(),

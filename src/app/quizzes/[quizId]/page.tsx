@@ -11,6 +11,14 @@ interface QuizPageProps {
   }>;
 }
 
+export async function generateMetadata({ params }: QuizPageProps) {
+  const { quizId } = await params;
+  return {
+    title: "Lesson Quiz — FunBees English LMS",
+    description: "Interactive comprehension quiz for FunBees English course lessons.",
+  };
+}
+
 export default async function QuizPage({ params }: QuizPageProps) {
   const { quizId } = await params;
   const user = await getCurrentUser();

@@ -21,18 +21,16 @@ export class BkashAdapter implements PaymentGatewayAdapter {
 
   public async initiatePayment(order: PaymentOrder): Promise<PaymentInitiationResult> {
     if (!this.isConfigured()) {
-      // In development/demo, simulate a mock sandbox flow with clear label
-      if (process.env.NODE_ENV !== "production") {
-        return {
-          success: true,
-          gatewayPaymentRef: `bkash_demo_ref_${order.orderId}`,
-          gatewayRedirectUrl: `/checkout/callback?provider=BKASH&paymentId=${order.orderId}&demo=true`,
-          isMockDemo: true,
-        };
+      if (process.env.NODE_ENV === "production") {
+        throw new Error(
+          "[FATAL CONFIGURATION ERROR] bKash gateway is unconfigured in production environment. Missing merchant API keys."
+        );
       }
       return {
-        success: false,
-        errorMessage: "bKash gateway is NOT CONFIGURED on this server.",
+        success: true,
+        gatewayPaymentRef: `bkash_demo_ref_${order.orderId}`,
+        gatewayRedirectUrl: `/checkout/callback?provider=BKASH&paymentId=${order.orderId}&demo=true`,
+        isMockDemo: true,
       };
     }
 
@@ -55,19 +53,17 @@ export class BkashAdapter implements PaymentGatewayAdapter {
 
   public async verifyTransaction(params: PaymentVerificationParams): Promise<PaymentVerificationResult> {
     if (!this.isConfigured()) {
-      if (process.env.NODE_ENV !== "production") {
-        return {
-          isVerified: true,
-          status: PaymentStatus.COMPLETED,
-          transactionId: params.transactionId || `TRX_BKASH_${Date.now()}`,
-          gatewayRef: params.gatewayRef || `BKASH_REF_${params.paymentId}`,
-          rawAuditResponse: JSON.stringify({ note: "DEMO_UNCONFIGURED_MOCK_VERIFIED" }),
-        };
+      if (process.env.NODE_ENV === "production") {
+        throw new Error(
+          "[FATAL CONFIGURATION ERROR] bKash gateway verification called while unconfigured in production environment."
+        );
       }
       return {
-        isVerified: false,
-        status: PaymentStatus.FAILED,
-        failureReason: "bKash credentials missing.",
+        isVerified: true,
+        status: PaymentStatus.COMPLETED,
+        transactionId: params.transactionId || `TRX_BKASH_${Date.now()}`,
+        gatewayRef: params.gatewayRef || `BKASH_REF_${params.paymentId}`,
+        rawAuditResponse: JSON.stringify({ note: "DEMO_UNCONFIGURED_MOCK_VERIFIED" }),
       };
     }
 

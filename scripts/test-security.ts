@@ -13,6 +13,7 @@
 import { prisma } from "../src/lib/prisma";
 import { verifyAndCompleteEnrollment, createPaymentOrder } from "../src/lib/payments";
 import { ManualPaymentAdapter } from "../src/lib/payments/manual";
+import { BkashAdapter } from "../src/lib/payments/bkash";
 import { createLiveClassRecord } from "../src/lib/live-classes";
 import { getCertificateById } from "../src/lib/certificates";
 import {
@@ -502,6 +503,97 @@ async function run() {
     }
   } catch (err) {
     console.error("Financial summary test error:", err);
+  }
+
+  console.log("\nP5 — FAIL-FAST ON UNCONFIGURED GATEWAYS IN PRODUCTION");
+  const prevEnv = process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV = "production";
+    const prevAppKey = process.env.BKASH_APP_KEY;
+    delete process.env.BKASH_APP_KEY;
+
+    const bkash = new BkashAdapter();
+    let threwBkashVerify = false;
+    try {
+      await bkash.verifyTransaction({ paymentId: "pay_test_prod" });
+    } catch (err: unknown) {
+      if (err instanceof Error && err.message.includes("[FATAL CONFIGURATION ERROR]")) {
+        threwBkashVerify = true;
+      }
+    }
+    assert(
+      threwBkashVerify,
+      "unconfigured bKash adapter throws [FATAL CONFIGURATION ERROR] on verifyTransaction in production"
+    );
+
+    let threwCreateOrder = false;
+    const testCourse = await prisma.course.findFirst();
+    const student = await prisma.user.findFirst({ where: { role: "STUDENT" } });
+    if (testCourse && student) {
+      try {
+        await createPaymentOrder(student.id, testCourse.id, "BKASH");
+      } catch (err: unknown) {
+        if (err instanceof Error && err.message.includes("[FATAL CONFIGURATION ERROR]")) {
+          threwCreateOrder = true;
+        }
+      }
+      assert(
+        threwCreateOrder,
+        "createPaymentOrder throws [FATAL CONFIGURATION ERROR] in production when automated gateway is unconfigured"
+      );
+    }
+
+    if (prevAppKey) process.env.BKASH_APP_KEY = prevAppKey;
+  } finally {
+    process.env.NODE_ENV = prevEnv;
+  }
+
+  console.log("\nADMIN PAYMENT CONFIRMATION DEFENSE-IN-DEPTH — role assertion");
+  try {
+    const student = await prisma.user.findFirst({ where: { role: "STUDENT" } });
+    if (student) {
+      const rejectNonAdmin = await confirmAdminPayment("pay_does_not_matter", student.id);
+      assert(
+        rejectNonAdmin.success === false,
+        "confirmAdminPayment rejects non-admin caller"
+      );
+      assert(
+        Boolean(rejectNonAdmin.error && rejectNonAdmin.error.includes("Unauthorized")),
+        "rejection message identifies unauthorized caller"
+      );
+    }
+  } catch (err) {
+    console.error("confirmAdminPayment role assertion test error:", err);
+  }
+
+  console.log("\nCHECKOUT ERROR NORMALIZATION — anti-enumeration");
+  try {
+    const existingStudent = await prisma.user.findFirst({ where: { role: "STUDENT" } });
+    const testCourse = await prisma.course.findFirst();
+    if (existingStudent && testCourse) {
+      const formData = new FormData();
+      formData.append("courseId", testCourse.id);
+      formData.append("provider", "MANUAL");
+      formData.append("name", existingStudent.name);
+      formData.append("email", existingStudent.email);
+      formData.append("password", "WrongPassword123!");
+
+      let normalizedError = false;
+      try {
+        await initiateCheckoutAction(formData);
+      } catch (err: unknown) {
+        if (err instanceof Error) {
+          const msg = err.message;
+          normalizedError = !msg.includes("already exists") && msg.includes("Invalid credentials");
+        }
+      }
+      assert(
+        normalizedError,
+        "checkout password mismatch does not leak account existence via enumeration message"
+      );
+    }
+  } catch (err) {
+    console.error("Checkout anti-enumeration test error:", err);
   }
 
   console.log("\n=======================================================");

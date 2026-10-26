@@ -3,6 +3,7 @@ import { Footer } from "@/components/footer";
 
 export const metadata = {
   title: "Refund & Cancellation Policy — FunBees English LMS",
+  description: "Guidelines and criteria for course enrollment cancellation and refund requests on FunBees English LMS.",
 };
 
 export default function RefundPolicyPage() {

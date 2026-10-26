@@ -3,6 +3,7 @@ import { Footer } from "@/components/footer";
 
 export const metadata = {
   title: "Terms of Service — FunBees English LMS",
+  description: "Terms and conditions governing the use of the FunBees English LMS platform and services.",
 };
 
 export default function TermsPage() {
