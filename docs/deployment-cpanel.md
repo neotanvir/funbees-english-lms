@@ -165,3 +165,41 @@ bytemartbd.com subdomain.
 For client walkthroughs, point a real subdomain such as `demo.funbeesenglish.com`
 at this application root and issue a certificate for it; the Apache `servername`
 for this vhost is already `radiant-charcoal-camel.bytemartbd.com`.
+
+### 6.6 Use `127.0.0.1` in `DATABASE_URL`, never `localhost`
+
+`prisma migrate status` and `prisma migrate deploy` fail on this host with:
+
+```
+Error: P1001: Can't reach database server at `localhost:3306`
+```
+
+while the application itself serves database-backed pages perfectly well. The
+cause is name resolution, not the database:
+
+```
+getent hosts localhost   ->  ::1          (IPv6 answered first)
+[::1]:3306               ->  REFUSED      (MySQL does not listen on IPv6)
+127.0.0.1:3306           ->  OPEN
+```
+
+Prisma's **schema engine** is a separate binary that resolves `localhost`
+itself, gets `::1`, and cannot connect. Prisma's **query engine** runs inside
+Node, whose resolver reaches the IPv4 address, which is why the running app is
+unaffected and the failure only shows up in migration commands. The `mysql` CLI
+also works, because for `localhost` it uses the unix socket rather than TCP.
+
+So a green site is not evidence that migrations will run. Keep `DATABASE_URL`
+pointing at `127.0.0.1` in both places:
+
+- the cPanel Node.js application environment variables, and
+- `/home/bytemart/funbees-lms/.env.migrate`, which the Prisma CLI is sourced from.
+
+Verify with `prisma migrate status`; it must print `Database schema is up to
+date!` rather than P1001.
+
+A related trap while debugging this: CloudLinux restores the application's
+configured environment for processes started from the app's Node virtualenv, so
+`DATABASE_URL=... prisma migrate status` is silently ignored and the command
+keeps using the configured value. Change the value through
+`cloudlinux-selector set --env-vars` instead of trying to override it inline.
