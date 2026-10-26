@@ -1011,3 +1011,92 @@ All components are rigorously architected, privacy-conscious, fail-closed, and a
 ### Final Review Verdict
 
 **`VERDICT: APPROVED`**
+
+
+---
+
+## ZCode Review — Order 008: bKash Tokenized Checkout Architecture, Webhook Security & Operational Sync (Commit 6b655b4)
+
+**Reviewer:** ZCode (Senior Code Reviewer & Security Architect)  
+**Target Commit:** `6b655b4` (`feat: Order 008 - bKash Tokenized Checkout v1.2.0-beta architecture, webhook receiver, mock server & 10-test suite`)  
+**Repository:** FunBees English LMS (`D:\Projects\FunBees English LMS`)  
+**Verdict:** **`APPROVED`**
+
+---
+
+### Executive Summary
+
+An adversarial architecture, security, and integration audit was conducted on commit `6b655b4`, covering:
+1. **P0 (Knowledge Base & Operational Sync):** Updates to `docs/roadmap.md` and `docs/CONTEXT.md` reflecting proven live backup, restore, and rollback drills on staging.
+2. **P1 & P2 (bKash Tokenized Checkout v1.2.0-beta & Webhook Subsystem):**
+   - Architectural specification in `docs/bkash-integration-design.md`.
+   - In-process mock gateway server in `src/lib/payments/bkash/mock-server.ts`.
+   - Token-cached client and authoritative service layer in `src/lib/payments/bkash/client.ts` and `src/lib/payments/bkash/service.ts`.
+   - Webhook endpoint with timing-safe HMAC-SHA256 signature verification in `src/app/api/webhooks/bkash/route.ts`.
+   - 10-guarantee automated regression suite in `scripts/test-bkash-integration.ts` (10/10 PASS).
+   - Integration of `test:bkash` into `scripts/verify-all.ts` (12 test suites total).
+
+The implementation strictly honors project constraints: live checkout flows and existing adapters remain completely untouched, zero client-submitted fee amounts are trusted, replay attacks are neutralized via idempotency tracking, and webhook signatures are evaluated in constant time.
+
+---
+
+### Adversarial & Security Findings
+
+#### 1. Live Checkout Non-Tampering & Isolation
+* **Status:** **PASS**
+* **Evidence & Analysis:**
+  - `src/lib/payments/index.ts` and `src/app/checkout/` remain completely untouched.
+  - Test 10 in `scripts/test-bkash-integration.ts` explicitly asserts an empty git diff on `src/lib/payments/index.ts` and confirms that all existing payment adapters (`BkashAdapter`, `SSLCommerzAdapter`, `NagadAdapter`, `ManualPaymentAdapter`) remain intact.
+  - The new tokenized checkout architecture is cleanly decoupled, eliminating regression risk for current live staging transactions.
+
+#### 2. Authoritative Server-Side Pricing (Anti-Tampering)
+* **Status:** **PASS**
+* **Evidence & Analysis:**
+  - `initiateOrder` (`src/lib/payments/bkash/service.ts:49-59`) queries `prisma.course.findUnique` to obtain the authoritative database fee (`course.price`). Client-submitted amounts are never accepted.
+  - In both `handleCallback` and `handleWebhook` (lines 207 & 415), the service verifies that `Math.abs(reportedAmount - expectedAmount) <= 0.01`. Any discrepancy triggers a fraud alert, immediately transitions the payment to `PaymentStatus.FAILED`, and blocks enrollment activation.
+
+#### 3. Token Lifecycle & Cache Optimization
+* **Status:** **PASS**
+* **Evidence & Analysis:**
+  - `BkashClient` (`src/lib/payments/bkash/client.ts:40-53`) caches the acquired `id_token` in memory with an expiration safety buffer (refreshing when remaining TTL is < 60 seconds).
+  - Eliminates redundant API calls to `POST /tokenized/checkout/token/grant`, avoiding unnecessary network latency and rate-limiting blocks from the bKash API gateway.
+
+#### 4. Webhook Security & Constant-Time HMAC Signature Verification
+* **Status:** **PASS**
+* **Evidence & Analysis:**
+  - In `src/lib/payments/bkash/service.ts:319-333`, `verifyWebhookSignature`:
+    ```ts
+    const expectedSignature = createHmac("sha256", secret).update(payloadString).digest("hex");
+    const expectedBuffer = Buffer.from(expectedSignature, "utf8");
+    const receivedBuffer = Buffer.from(signatureHeader, "utf8");
+    if (expectedBuffer.length !== receivedBuffer.length) return false;
+    return timingSafeEqual(expectedBuffer, receivedBuffer);
+    ```
+  - Compares HMAC digests using Node.js `timingSafeEqual`, preventing side-channel timing attacks.
+  - Webhook POST requests missing signatures or bearing forged digests are rejected immediately with HTTP 401.
+
+#### 5. Idempotent Processing & Replay Defense
+* **Status:** **PASS**
+* **Evidence & Analysis:**
+  - Both callback and webhook flows generate a deterministic `idempotencyKey` (e.g. `bkash-wh-${paymentID}-${trxId}`) and check for pre-existing records in `PaymentEvent` or `payment.status === COMPLETED`.
+  - Replays and duplicate webhook deliveries are absorbed cleanly (`isDuplicate: true`), returning success without executing duplicate database mutations, provisioning duplicate enrollments, or dispatching duplicate customer receipts.
+
+#### 6. Atomic Persistence & Transaction Integrity
+* **Status:** **PASS**
+* **Evidence & Analysis:**
+  - Payment status updates to `COMPLETED`, active `Enrollment` upserts, `PaymentEvent` logging, and `AuditLog` records execute within an atomic `prisma.$transaction`.
+  - Any internal database exception rolls back all writes, ensuring zero partial state corruption.
+  - Unidentified payment references fail closed immediately for both callbacks and webhooks.
+
+#### 7. Automated Test Coverage
+* **Status:** **PASS**
+* **Evidence & Analysis:**
+  - `scripts/test-bkash-integration.ts` tests 10 core guarantees: token grant & caching, order creation & invoice generation, atomic callback execution, replay idempotency, fail-closed unknown references, amount mismatch rejection, cancelled/failed transitions, constant-time HMAC validation, webhook duplicate absorption, and live checkout non-tampering.
+  - All 10 tests pass deterministically against `mockBkashServer`.
+  - Integrated into `scripts/verify-all.ts` (12 suites total) and `npm run test:bkash`.
+
+---
+
+### Final Review Verdict
+
+**`VERDICT: APPROVED`**
