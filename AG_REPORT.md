@@ -676,3 +676,41 @@ All prior vulnerabilities and gaps have been cleanly remediated:
 - `npm run test:phase3`: **PASS (28/28 assertions)**
 - `npm run build`: **PASS (31/31 routes compiled)**
 
+
+
+---
+
+## ZCode Implementation & Verification Report — Order 004 (Phase B: Make the Account Real)
+
+**Date:** 2026-10-26, ~22:25 (Local)  
+**Author:** ZCode (Senior Full-Stack Developer & Security Engineer)  
+**Status:** ALL TASKS COMPLETED, VERIFIED & COMMITTED LOCALLY (STRICT ZERO DEPLOYMENT)  
+
+### 1. Delivered Features
+- **Prisma Model & Migration:** Added `PasswordResetToken` (`tokenHash`, `userId`, `expiresAt`, `usedAt`, `createdAt`). Created migration file `prisma/migrations/20261026161000_add_password_reset_token/migration.sql`. Staging DB migration is pending.
+- **Mail Layer (`src/lib/mail.ts`):** `nodemailer` SMTP transport targeting `127.0.0.1:25` with mock fallback for test/dev. Branded responsive HTML templates for password reset, password changed notification, purchase receipt, and email verification.
+- **Forgot Password (`/auth/forgot-password`):** Anti-enumeration feedback, timing-safe dummy hash, 5 req / 15 min sliding rate limiter per IP/email.
+- **Reset Password (`/auth/reset-password`):** Single-use token enforcement (`usedAt`), `tokenVersion` increment invalidating all active sessions across devices, neutral error messages.
+- **Purchase Receipt Email:** Triggered in `verifyAndCompleteEnrollment` and `confirmAdminPayment`, prominently noting test gateway demo transaction when `isMockDemo` is true.
+- **Email Verification (`/auth/verify-email`):** HMAC-SHA256 tokens with 7-day TTL, non-blocking signup email trigger.
+- **Navigation:** Added "Forgot password?" link on `/auth/login`.
+
+### 2. E2E Reset Walk (`scripts/e2e-reset-walk.ts`)
+- Executed against seeded local DB for `student@funbees.test`:
+  - Reset requested -> mock email intercepted -> token verified -> password reset.
+  - User `tokenVersion` incremented from 30 to 31.
+  - Old password failed verification; new password succeeded.
+  - Replay of reset token rejected.
+  - Seed credentials restored for student account.
+
+### 3. Verification Suite Results
+- `npm run lint`: **PASS** (0 errors, 0 warnings)
+- `npx tsc --noEmit`: **PASS** (0 type errors)
+- `npm run test:auth`: **PASS**
+- `npm run test:phase1`: **PASS**
+- `npm run test:phase2`: **PASS** (35/35)
+- `npm run test:phase3`: **PASS** (28/28)
+- `npm run test:security`: **PASS** (57/57)
+- `npm run verify:learning`: **PASS** (43/43)
+- `npm run build`: **PASS** (34/34 routes)
+- `npm run smoke:test`: **PASS** (HTTP 200 OK)

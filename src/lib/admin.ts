@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { sendPurchaseReceiptEmail } from "@/lib/mail";
 import {
   Role,
   CourseStatus,
@@ -653,6 +654,26 @@ export async function confirmAdminPayment(
 
       return { success: true, paymentId, enrollmentId: enrollment.id };
     });
+
+    // Send purchase receipt email upon successful admin confirmation
+    try {
+      const confirmedPayment = await prisma.payment.findUnique({
+        where: { id: paymentId },
+        include: { user: true, course: true },
+      });
+      if (confirmedPayment && confirmedPayment.user?.email && confirmedPayment.course) {
+        await sendPurchaseReceiptEmail(confirmedPayment.user.email, {
+          courseTitle: confirmedPayment.course.title,
+          amount: Number(confirmedPayment.amount),
+          currency: confirmedPayment.currency || "BDT",
+          transactionId: confirmedPayment.transactionId || confirmedPayment.id,
+          date: new Date(),
+          isMockDemo: process.env.NODE_ENV !== "production",
+        });
+      }
+    } catch (receiptErr: unknown) {
+      console.error("Failed to dispatch purchase receipt email in confirmAdminPayment:", receiptErr);
+    }
 
     return result;
   } catch (err: unknown) {

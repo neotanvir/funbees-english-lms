@@ -5,6 +5,9 @@ import { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { setSessionCookie, clearSessionCookie } from "@/lib/auth/server";
+import { requestPasswordReset, resetPasswordWithToken } from "@/lib/auth/password-reset";
+import { generateEmailVerificationToken, verifyEmailVerificationToken } from "@/lib/auth/email-verification";
+import { sendSignupVerificationEmail } from "@/lib/mail";
 
 export interface ActionResult {
   success: boolean;
@@ -79,7 +82,17 @@ export async function registerAction(
       },
     });
 
-    // 5. Establish authenticated session
+    // 5. Send signup verification email
+    try {
+      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://funbeesenglish.com";
+      const verificationToken = generateEmailVerificationToken(user.id, user.email);
+      const verifyUrl = `${siteUrl}/auth/verify-email?token=${verificationToken}`;
+      await sendSignupVerificationEmail(user.email, verifyUrl);
+    } catch (mailErr: unknown) {
+      console.error("Signup verification email dispatch failed:", mailErr);
+    }
+
+    // 6. Establish authenticated session
     await setSessionCookie({
       userId: user.id,
       email: user.email,
@@ -197,3 +210,66 @@ export async function logoutAction(): Promise<void> {
   await clearSessionCookie();
   redirect("/auth/login");
 }
+
+export async function forgotPasswordAction(
+  prevState: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  const email = (formData.get("email") as string)?.trim().toLowerCase();
+  if (!email) {
+    return { success: false, error: "Please enter your email address." };
+  }
+
+  const result = await requestPasswordReset(email);
+  if (!result.success && result.error) {
+    return { success: false, error: result.error };
+  }
+
+  return { success: true };
+}
+
+export async function resetPasswordAction(
+  prevState: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  const token = (formData.get("token") as string)?.trim();
+  const password = formData.get("password") as string;
+  const confirmPassword = formData.get("confirmPassword") as string;
+
+  if (!token) {
+    return { success: false, error: "This password reset link is invalid or has expired." };
+  }
+
+  if (!password || password.length < 8) {
+    return { success: false, error: "Password must be at least 8 characters long." };
+  }
+
+  if (password.length > 128) {
+    return { success: false, error: "Password must not exceed 128 characters." };
+  }
+
+  if (password !== confirmPassword) {
+    return { success: false, error: "Passwords do not match." };
+  }
+
+  const result = await resetPasswordWithToken(token, password);
+  if (!result.success) {
+    return { success: false, error: result.error || "This password reset link is invalid or has expired." };
+  }
+
+  return { success: true };
+}
+
+export async function verifyEmailAction(token: string): Promise<ActionResult> {
+  if (!token) {
+    return { success: false, error: "Missing or invalid verification link." };
+  }
+
+  const result = await verifyEmailVerificationToken(token);
+  if (!result.success) {
+    return { success: false, error: result.error || "Failed to verify email address." };
+  }
+
+  return { success: true };
+}
+

@@ -24,6 +24,13 @@ import {
 } from "../src/lib/admin";
 import { getInstructorRevenue, getInstructorPendingQuestions } from "../src/lib/instructor";
 import { initiateCheckoutAction } from "../src/app/checkout/actions";
+import {
+  requestPasswordReset,
+  resetPasswordWithToken,
+  hashResetToken,
+  GENERIC_FORGOT_PASSWORD_RESPONSE,
+  INVALID_OR_EXPIRED_TOKEN_MSG,
+} from "../src/lib/auth/password-reset";
 
 let totalTests = 0;
 let passedTests = 0;
@@ -594,6 +601,84 @@ async function run() {
     }
   } catch (err) {
     console.error("Checkout anti-enumeration test error:", err);
+  }
+
+  console.log("\nORDER 004 — PASSWORD RESET & AUTHENTICATION HARDENING");
+  try {
+    // 1. Anti-enumeration: Identical response for known vs unknown email
+    const knownResult = await requestPasswordReset("student@funbees.test");
+    const unknownResult = await requestPasswordReset("nonexistent.user.probe@funbees.test");
+    assert(
+      knownResult.success === true && unknownResult.success === true,
+      "forgot-password returns success=true for both registered and unregistered emails"
+    );
+    assert(
+      knownResult.message === unknownResult.message && knownResult.message === GENERIC_FORGOT_PASSWORD_RESPONSE,
+      "forgot-password returns identical generic response for known and unknown emails (anti-enumeration)"
+    );
+
+    // 2. Token generation and successful reset
+    const testStudent = await prisma.user.findUnique({ where: { email: "student@funbees.test" } });
+    if (testStudent) {
+      const initialTokenVersion = testStudent.tokenVersion;
+      const rawToken = "test_raw_reset_token_32_bytes_long_string_12345";
+      const tokenHash = hashResetToken(rawToken);
+
+      // Create a fresh test token in DB
+      await prisma.passwordResetToken.deleteMany({ where: { userId: testStudent.id } });
+      await prisma.passwordResetToken.create({
+        data: {
+          userId: testStudent.id,
+          tokenHash,
+          expiresAt: new Date(Date.now() + 3600 * 1000),
+        },
+      });
+
+      // Reset password with token
+      const firstReset = await resetPasswordWithToken(rawToken, "NewSecurePassword123!");
+      assert(firstReset.success === true, "first password reset with valid token succeeds");
+
+      // 3. tokenVersion increments upon reset
+      const updatedStudent = await prisma.user.findUnique({ where: { id: testStudent.id } });
+      assert(
+        updatedStudent !== null && updatedStudent.tokenVersion === initialTokenVersion + 1,
+        "tokenVersion increments upon password reset (invalidating all active sessions)"
+      );
+
+      // 4. Token cannot be reused (replay protection)
+      const secondReset = await resetPasswordWithToken(rawToken, "AnotherPassword456!");
+      assert(
+        secondReset.success === false,
+        "used reset token cannot be reused (second attempt rejected)"
+      );
+      assert(
+        secondReset.error === INVALID_OR_EXPIRED_TOKEN_MSG,
+        "reused token returns neutral error message"
+      );
+
+      // 5. Expired token rejection
+      const expiredRawToken = "test_expired_raw_reset_token_123456789";
+      const expiredHash = hashResetToken(expiredRawToken);
+      await prisma.passwordResetToken.create({
+        data: {
+          userId: testStudent.id,
+          tokenHash: expiredHash,
+          expiresAt: new Date(Date.now() - 1000 * 60), // Expired 1 minute ago
+        },
+      });
+
+      const expiredReset = await resetPasswordWithToken(expiredRawToken, "AnotherPassword789!");
+      assert(
+        expiredReset.success === false,
+        "expired reset token is rejected"
+      );
+      assert(
+        expiredReset.error === INVALID_OR_EXPIRED_TOKEN_MSG,
+        "expired token returns neutral error message"
+      );
+    }
+  } catch (err) {
+    console.error("Order 004 security test error:", err);
   }
 
   console.log("\n=======================================================");

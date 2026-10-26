@@ -1,5 +1,6 @@
 import { PaymentProvider, PaymentStatus, EnrollmentStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { sendPurchaseReceiptEmail } from "@/lib/mail";
 import { PaymentGatewayAdapter, PaymentInitiationResult, PaymentVerificationResult } from "./types";
 import { BkashAdapter } from "./bkash";
 import { SSLCommerzAdapter } from "./sslcommerz";
@@ -289,6 +290,30 @@ export async function verifyAndCompleteEnrollment(
         },
       });
     });
+
+    // 4. Send purchase receipt email upon successful enrollment activation
+    try {
+      const fullPayment = await prisma.payment.findUnique({
+        where: { id: paymentId },
+        include: {
+          user: { select: { email: true } },
+          course: { select: { title: true } },
+        },
+      });
+      if (fullPayment && fullPayment.user?.email && fullPayment.course) {
+        const adapter = getPaymentAdapter(fullPayment.provider);
+        await sendPurchaseReceiptEmail(fullPayment.user.email, {
+          courseTitle: fullPayment.course.title,
+          amount: Number(fullPayment.amount),
+          currency: fullPayment.currency || "BDT",
+          transactionId: fullPayment.transactionId || verification.transactionId || fullPayment.id,
+          date: new Date(),
+          isMockDemo: process.env.NODE_ENV !== "production" || !adapter.isConfigured(),
+        });
+      }
+    } catch (receiptErr: unknown) {
+      console.error("Failed to dispatch purchase receipt email:", receiptErr);
+    }
   } catch (err: unknown) {
     // The gateway approved the charge but the enrollment did not persist.
     // Report failure: claiming success here would show "Enrollment Confirmed"
