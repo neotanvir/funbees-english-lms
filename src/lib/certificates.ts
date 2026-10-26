@@ -216,3 +216,6 @@ export async function getCertificateById(certificateId: string): Promise<Certifi
   // Reject arbitrary certificate IDs
   return null;
 }
+
+export const verifyCertificateById = getCertificateById;
+
