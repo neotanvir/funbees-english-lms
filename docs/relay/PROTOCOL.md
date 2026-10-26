@@ -46,6 +46,31 @@ working tree, so it is safe to run while anyone is editing.
 
 ---
 
+## AG runs a loop, not a single cycle
+
+Step 2 above is the only step a human performs, and it is performed **once**.
+After that AG keeps itself going: having pushed a report, it waits for the next
+order and starts again. The same script does the waiting, so the loop does not
+depend on anyone remembering to check.
+
+AG's loop, after pushing `report-NNN.md`:
+
+```bash
+RELAY_KIND=order bash scripts/relay-watch.sh <NNN+1> 120 14400
+git pull
+# the new order is now in docs/relay/order-<NNN+1>.md — carry it out
+```
+
+Then repeat. `RELAY_KIND=order` is what makes the script wait for an order
+rather than a report; both sides run the same script from opposite ends.
+
+Stop the loop only when the wait **times out** (exit 2), which means no further
+order is coming. Report that and stop — do not start inventing work.
+
+The loop never deploys, no matter how many cycles it runs.
+
+---
+
 ## What an order contains
 
 - What to do, in enough detail that AG never has to ask a question mid-task.

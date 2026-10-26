@@ -6,8 +6,12 @@
 # polls the remote for a given report and exits as soon as it appears, so the
 # architect side needs no human to carry the reply back.
 #
-#   bash scripts/relay-watch.sh 001            # wait for report-001.md
-#   bash scripts/relay-watch.sh 001 30 7200    # poll every 30s, give up after 2h
+#   bash scripts/relay-watch.sh 001                        # wait for report-001.md
+#   bash scripts/relay-watch.sh 001 30 7200                # poll every 30s, give up after 2h
+#   RELAY_KIND=order bash scripts/relay-watch.sh 002       # AG waiting for its next order
+#
+# Both sides use this one script; RELAY_KIND picks which file to wait for and
+# defaults to "report", which is the architect's side of the exchange.
 #
 # Exit codes: 0 report found and printed, 1 bad usage, 2 timed out.
 #
@@ -33,7 +37,14 @@ SEQ=$(printf '%03d' "$((10#${SEQ}))" 2>/dev/null) || {
 
 BRANCH="${RELAY_BRANCH:-main}"
 REMOTE="${RELAY_REMOTE:-origin}"
-REPORT="docs/relay/report-${SEQ}.md"
+KIND="${RELAY_KIND:-report}"
+
+case "$KIND" in
+  order|report) ;;
+  *) echo "RELAY_KIND must be 'order' or 'report', got: ${KIND}" >&2; exit 1 ;;
+esac
+
+REPORT="docs/relay/${KIND}-${SEQ}.md"
 
 echo "watching ${REMOTE}/${BRANCH} for ${REPORT}"
 echo "polling every ${INTERVAL}s, giving up after ${TIMEOUT}s"
