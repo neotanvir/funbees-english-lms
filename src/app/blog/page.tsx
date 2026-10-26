@@ -56,8 +56,11 @@ export default function BlogListingPage() {
                     <img
                       src={post.coverImageUrl}
                       alt={post.title}
-                      className="h-full w-full object-cover transition duration-300 hover:scale-105"
+                      width={800}
+                      height={450}
                       loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition duration-300 hover:scale-105"
                     />
                     <div className="absolute top-3 left-3">
                       <span className="rounded-full bg-slate-900/80 backdrop-blur px-2.5 py-1 text-[11px] font-semibold text-white shadow">

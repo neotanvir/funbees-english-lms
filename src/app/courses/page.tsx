@@ -70,6 +70,10 @@ export default async function CoursesPage({
                   <img
                     src={course.thumbnailUrl}
                     alt={course.title}
+                    width={800}
+                    height={450}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                   <span className="absolute top-3 left-3 rounded-md bg-slate-900/80 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">

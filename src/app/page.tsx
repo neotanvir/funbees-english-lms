@@ -140,6 +140,10 @@ export default async function HomePage() {
                   <img
                     src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=800&q=80"
                     alt="Group of diverse learners practicing English conversation in an interactive classroom setting"
+                    width={600}
+                    height={450}
+                    loading="eager"
+                    decoding="async"
                     className="h-72 w-full object-cover sm:h-96"
                   />
                   <div className="p-5">
@@ -194,6 +198,10 @@ export default async function HomePage() {
                     <img
                       src={course.thumbnailUrl}
                       alt={course.title}
+                      width={800}
+                      height={450}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover"
                     />
                     <span className="absolute top-3 left-3 rounded-md bg-slate-900/80 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
@@ -387,6 +395,10 @@ export default async function HomePage() {
                   <img
                     src={inst.avatarUrl}
                     alt={inst.name}
+                    width={600}
+                    height={600}
+                    loading="lazy"
+                    decoding="async"
                     className="h-24 w-24 rounded-full border-2 border-amber-500 object-cover shadow-sm"
                   />
                   <h3 className="mt-4 text-base font-bold text-slate-900">{inst.name}</h3>
@@ -481,6 +493,10 @@ export default async function HomePage() {
                     <img
                       src={post.coverImageUrl}
                       alt={post.title}
+                      width={800}
+                      height={450}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover"
                     />
                     <span className="absolute top-3 left-3 rounded-md bg-slate-900/80 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">

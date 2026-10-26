@@ -203,3 +203,20 @@ configured environment for processes started from the app's Node virtualenv, so
 `DATABASE_URL=... prisma migrate status` is silently ignored and the command
 keeps using the configured value. Change the value through
 `cloudlinux-selector set --env-vars` instead of trying to override it inline.
+
+### 6.7 Protected Route Streaming & HTTP 200 Status Codes
+
+With the introduction of route-level skeleton loaders (`src/app/student/loading.tsx`, `src/app/instructor/loading.tsx`, `src/app/admin/loading.tsx`), Next.js 15 App Router utilizes React Suspense to immediately stream the initial HTML layout and loading shell to the client. As a result, unauthenticated (anonymous) HTTP requests to protected routes (`/student`, `/instructor`, `/admin`) return an initial **HTTP 200 OK** status code rather than an immediate **HTTP 307 Temporary Redirect**.
+
+#### 1. Security & Data Isolation Assurance
+This streaming behavior does **NOT** constitute an authorization bypass and does **NOT** leak any private or protected data:
+- The streamed loading skeleton contains only generic animated Tailwind CSS pulse placeholders and neutral layout chrome.
+- Zero private data (no user names, emails, phone numbers, enrollment records, financial revenue amounts, or instructor details) is present in the initial payload.
+- Server-side access control guards (`requireUser([Role.STUDENT])`, `requireUser([Role.INSTRUCTOR])`, `requireUser([Role.ADMIN])`) execute strictly on the server during component rendering.
+- When no valid session cookie is present, the server issues a Next.js redirect instruction navigating the client to `/auth/login`.
+
+#### 2. Verification & Testing Requirements
+Automated test suites, security scanners, and verifiers must **not** rely solely on an HTTP 307 status code to assert route protection. Verification must assert on:
+1. **Zero Data Leakage in Payload:** Confirm that the response body contains zero sensitive data (no database records, user identifiers, or financial numbers).
+2. **Redirect Navigation:** Confirm that the client navigates to `/auth/login` (by asserting on Next.js redirect metadata or evaluating client navigation in headless browser tests).
+

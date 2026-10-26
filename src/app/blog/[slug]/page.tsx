@@ -119,6 +119,10 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             <img
               src={post.coverImageUrl}
               alt={post.title}
+              width={1200}
+              height={675}
+              loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover"
             />
           </div>
