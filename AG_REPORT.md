@@ -714,3 +714,86 @@ All prior vulnerabilities and gaps have been cleanly remediated:
 - `npm run verify:learning`: **PASS** (43/43)
 - `npm run build`: **PASS** (34/34 routes)
 - `npm run smoke:test`: **PASS** (HTTP 200 OK)
+
+
+---
+
+## ZCode Review — Order 004: Phase B Account & Email Security Audit (Commit a04df51)
+
+**Reviewer:** ZCode (Senior Code Reviewer & Security Architect)  
+**Target Commit:** `a04df51` (`feat(auth): implement password reset flow, mail layer, purchase receipt, and email verification`)  
+**Repository:** FunBees English LMS (`D:\Projects\FunBees English LMS`)  
+**Verdict:** **APPROVED**
+
+### Executive Summary
+
+An adversarial security audit of commit `a04df51` was conducted to evaluate the account recovery lifecycle, mail transmission architecture, email verification subsystem, and purchase receipt truthfulness against the five critical security controls specified in Order 004.
+
+All security requirements have been implemented rigorously with defense-in-depth principles:
+- The forgot-password endpoint achieves strict anti-enumeration and timing parity.
+- Rate limiting prevents mail bombing and SMTP exhaustion.
+- Reset tokens utilize 256-bit entropy, SHA-256 storage at rest, 1-hour expiration, and atomic single-use invalidation.
+- Active sessions across all client devices are immediately revoked upon password reset via atomic `tokenVersion` increment.
+- Purchase receipts enforce explicit demonstration notices whenever running in non-production or unconfigured gateway modes.
+
+### Adversarial Audit Findings
+
+#### 1. Anti-Enumeration Integrity on `/auth/forgot-password`
+* **Status:** **PASS**
+* **Evidence & Analysis:**
+  - `requestPasswordReset` (`src/lib/auth/password-reset.ts:43-79`) guarantees identical response semantics whether the email is registered, non-existent, malformed, or associated with a disabled account:
+    `GENERIC_FORGOT_PASSWORD_RESPONSE = "If an account exists with that email address, you will receive password reset instructions shortly."`
+  - **Timing Attack Mitigation:** Lines 75–78 execute a synthetic cryptographic hashing computation (`createHash("sha256").update(randomBytes(32)).digest("hex")`) when an account is not found or inactive, equalizing CPU execution time and eliminating side-channel timing discrepancy.
+  - The client UI (`src/app/auth/forgot-password/page.tsx:40-59`) displays a uniform success panel and never echoes differences in account existence state.
+
+#### 2. Mail Bombing Defense & Rate Limiting
+* **Status:** **PASS**
+* **Evidence & Analysis:**
+  - `checkRateLimit` enforces a dual-keyed sliding window:
+    - By client IP: `ip:${clientIp}`
+    - By target email: `email:${email}`
+  - Configuration: `RATE_LIMIT_MAX = 5` requests per `RATE_LIMIT_WINDOW_MS = 15 minutes`.
+  - When throttled, returns a clear 429-equivalent error preventing malicious automated abuse of platform SMTP relays or inbox harassment of legitimate users.
+
+#### 3. Token Cryptography, Storage at Rest & Replay Prevention
+* **Status:** **PASS**
+* **Evidence & Analysis:**
+  - **Entropy & Generation:** Uses `randomBytes(32).toString("hex")` (256-bit cryptographic entropy). Raw token exists only in the emailed URL query param (`?token=${rawToken}`).
+  - **Hashed at Rest:** Only the SHA-256 hash (`tokenHash`) is written to `PasswordResetToken` in MySQL. Even a full database dump leaves the attacker with uninvertible hashes.
+  - **Expiration:** Enforced at 1 hour (`TOKEN_TTL_MS = 3600000`). `verifyResetToken` strictly rejects expired records (`tokenRecord.expiresAt < new Date()`).
+  - **Single-Use Replay Protection:** Inside `resetPasswordWithToken`, an atomic `prisma.$transaction` sets `usedAt = new Date()`. Any secondary attempt with the same token fails with `INVALID_OR_EXPIRED_TOKEN_MSG`. Additionally, requesting a new reset token deletes all prior unconsumed tokens for that user.
+
+#### 4. Active Session Revocation (`tokenVersion` Invalidation)
+* **Status:** **PASS**
+* **Evidence & Analysis:**
+  - `resetPasswordWithToken` (`src/lib/auth/password-reset.ts:176-191`) updates the password hash and increments `tokenVersion` atomically:
+    ```ts
+    prisma.user.update({
+      where: { id: tokenCheck.userId },
+      data: {
+        passwordHash,
+        tokenVersion: { increment: 1 },
+      },
+    })
+    ```
+  - In `src/lib/auth/server.ts:55-60`, `getCurrentUser()` compares `payload.tokenVersion` against `user.tokenVersion`. The version bump immediately invalidates all active JWT session cookies across every logged-in browser and device.
+  - An advisory email (`sendPasswordChangedEmail`) is immediately dispatched notifying the account owner of the credential update.
+
+#### 5. Purchase Receipt Truthfulness & Mock Demonstrations
+* **Status:** **PASS**
+* **Evidence & Analysis:**
+  - In `src/lib/payments/index.ts:311`, receipt generation explicitly evaluates demo status:
+    `isMockDemo: process.env.NODE_ENV !== "production" || !adapter.isConfigured()`
+  - In `src/lib/mail.ts:241-270`, `sendPurchaseReceiptEmail` renders prominent disclosure banners:
+    - Text: `\n*** DEMONSTRATION NOTICE ***\nThis is a simulation receipt for a test transaction in staging mode. No actual currency was transferred.\n`
+    - HTML: Dedicated styled notice box: `Demonstration Transaction: This receipt was generated in demonstration / staging mode. No actual currency was transferred.`
+  - Receipts cannot be used fraudulently to misrepresent mock test orders as verified financial transactions.
+
+### Minor Improvement Suggestions
+* **[MINOR] Hardcoded Secret Fallback in `email-verification.ts`:**
+  - In `src/lib/auth/email-verification.ts:4`, `const VERIFICATION_SECRET = process.env.BETTER_AUTH_SECRET || "FunBeesVerificationSecretKey";` uses a hardcoded fallback string.
+  - *Recommendation:* Align with `src/lib/auth/session.ts:getSecret()` to throw a fatal configuration error in production when `BETTER_AUTH_SECRET` is missing.
+
+### Final Review Verdict
+
+**VERDICT: APPROVED**

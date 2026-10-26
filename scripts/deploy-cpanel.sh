@@ -87,8 +87,12 @@ mkdir -p "$APP_ROOT"
 cd "$APP_ROOT"
 
 # Replace the build output wholesale so stale chunks can never be served.
+# public/ goes too: unzip overwrites but never deletes, so a static file removed
+# from the repository would otherwise live on the host forever. That is not
+# hypothetical — a deleted public/robots.txt kept shadowing the robots.ts route
+# through two deploys, so the generated file never reached a crawler.
 # node_modules is deliberately preserved to keep the npm step cheap.
-rm -rf .next
+rm -rf .next public
 unzip -oq "$BUNDLE" -d "$APP_ROOT"
 
 # Guard against the Windows-packaged archive defect: entries written with
