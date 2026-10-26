@@ -56,5 +56,10 @@ Thumbs.db
 *.zip
 /deploy_staging/
 
+# Release build metadata (generated during package:cpanel)
+.commit-info
+BUILD_INFO.json
+public/version.json
+
 # Seed-generated staging credentials (never commit)
 .seed-credentials

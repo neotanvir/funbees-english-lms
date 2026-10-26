@@ -86,21 +86,63 @@ Write-Host "1. Collecting compiled Next.js build (.next, excluding dev caches)..
 # .next/trace is build telemetry. Neither belongs in a release artifact.
 Add-PackTree -Directory ".next" -ExcludeRelative @("cache", "trace")
 
-Write-Host "2. Collecting public assets..." -ForegroundColor Yellow
+Write-Host "2. Generating release metadata & version manifests..." -ForegroundColor Yellow
+$gitCommit = ""
+$gitCommitShort = ""
+$gitBranch = ""
+try {
+    $gitCommit = (git rev-parse HEAD 2>$null).Trim()
+    $gitCommitShort = (git rev-parse --short HEAD 2>$null).Trim()
+    $gitBranch = (git rev-parse --abbrev-ref HEAD 2>$null).Trim()
+} catch {
+    Write-Warning "Could not retrieve git commit details."
+}
+
+if (-not $gitCommit) {
+    $gitCommit = if ($env:GIT_COMMIT_SHA) { $env:GIT_COMMIT_SHA } else { "unknown" }
+    $gitCommitShort = if ($env:GIT_COMMIT_SHORT) { $env:GIT_COMMIT_SHORT } else { "unknown" }
+    $gitBranch = if ($env:GIT_BRANCH) { $env:GIT_BRANCH } else { "main" }
+}
+
+$buildTimestamp = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+
+$buildInfoObject = [ordered]@{
+    commit         = $gitCommit
+    commitShort    = $gitCommitShort
+    branch         = $gitBranch
+    buildTimestamp = $buildTimestamp
+    package        = "funbees-lms-cpanel-staging.zip"
+}
+$buildInfoJson = $buildInfoObject | ConvertTo-Json -Depth 4
+
+$buildInfoPath = Join-Path $projectRoot "BUILD_INFO.json"
+$commitInfoPath = Join-Path $projectRoot ".commit-info"
+$versionJsonPath = Join-Path $projectRoot "public/version.json"
+
+[System.IO.File]::WriteAllText($buildInfoPath, $buildInfoJson)
+[System.IO.File]::WriteAllText($commitInfoPath, $buildInfoJson)
+if (Test-Path "public") {
+    [System.IO.File]::WriteAllText($versionJsonPath, $buildInfoJson)
+}
+
+Add-PackFile -SourcePath $buildInfoPath  -EntryName "BUILD_INFO.json"
+Add-PackFile -SourcePath $commitInfoPath -EntryName ".commit-info"
+
+Write-Host "3. Collecting public assets..." -ForegroundColor Yellow
 if (Test-Path "public") {
     Add-PackTree -Directory "public"
 }
 
-Write-Host "3. Collecting Passenger server runner & manifests..." -ForegroundColor Yellow
+Write-Host "4. Collecting Passenger server runner & manifests..." -ForegroundColor Yellow
 Add-PackFile -SourcePath (Resolve-Path "server.js").Path         -EntryName "server.js"
 Add-PackFile -SourcePath (Resolve-Path "package.json").Path      -EntryName "package.json"
 Add-PackFile -SourcePath (Resolve-Path "package-lock.json").Path -EntryName "package-lock.json"
 Add-PackFile -SourcePath (Resolve-Path ".env.example").Path      -EntryName ".env.example"
 
-Write-Host "4. Collecting Prisma schema for client generation / migration..." -ForegroundColor Yellow
+Write-Host "5. Collecting Prisma schema for client generation / migration..." -ForegroundColor Yellow
 Add-PackTree -Directory "prisma"
 
-Write-Host "5. Writing archive with POSIX paths..." -ForegroundColor Yellow
+Write-Host "6. Writing archive with POSIX paths..." -ForegroundColor Yellow
 $archive = $null
 $stream = $null
 try {
@@ -143,4 +185,7 @@ Write-Host "=======================================================" -Foreground
 Write-Host "  CPANEL STAGING BUNDLE READY" -ForegroundColor Green
 Write-Host "  File:    $(Split-Path $zipFile -Leaf) ($([math]::Round($fileSize, 2)) MB)" -ForegroundColor Green
 Write-Host "  Entries: $entryCount (POSIX paths verified)" -ForegroundColor Green
+Write-Host "  Commit:  $gitCommitShort ($gitCommit)" -ForegroundColor Green
+Write-Host "  Branch:  $gitBranch" -ForegroundColor Green
+Write-Host "  Built:   $buildTimestamp" -ForegroundColor Green
 Write-Host "=======================================================" -ForegroundColor Green

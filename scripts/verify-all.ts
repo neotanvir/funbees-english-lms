@@ -1,4 +1,4 @@
-import { spawnSync } from "child_process";
+import { spawnSync, execSync } from "child_process";
 
 interface SuiteConfig {
   id: string;
@@ -126,7 +126,17 @@ async function main() {
     `smoke: ${results.smoke}`,
   ].join(", ");
 
-  const consolidatedLine = `VERIFY:ALL — ${passedCount}/${suites.length} SUITES PASSED (${summaryItems}) -> ${
+  let commitShort = "dev";
+  try {
+    commitShort = execSync("git rev-parse --short HEAD", {
+      encoding: "utf-8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    commitShort = process.env.GIT_COMMIT_SHORT || "unknown";
+  }
+
+  const consolidatedLine = `VERIFY:ALL (${commitShort}) — ${passedCount}/${suites.length} SUITES PASSED (${summaryItems}) -> ${
     hasFailure ? "FAIL" : "ALL CHECKS PASSED"
   }`;
 
