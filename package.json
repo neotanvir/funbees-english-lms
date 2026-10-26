@@ -13,6 +13,7 @@
     "test:phase2": "tsx scripts/test-phase2.ts",
     "test:phase3": "tsx scripts/test-phase3.ts",
     "test:security": "tsx scripts/test-security.ts",
+    "test:announcements": "tsx scripts/test-announcements.ts",
     "verify:learning": "tsx scripts/verify-learning-features.ts",
     "verify:all": "tsx scripts/verify-all.ts",
     "package:cpanel": "powershell -ExecutionPolicy Bypass -File scripts/package-cpanel.ps1",

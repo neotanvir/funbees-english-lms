@@ -27,6 +27,8 @@ export function MobileNav({ user, dashboardHref }: MobileNavProps) {
   const pathname = usePathname();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const drawerRef = useRef<HTMLElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const lastActiveElementRef = useRef<HTMLElement | null>(null);
 
   // Close drawer upon route change
   useEffect(() => {
@@ -44,22 +46,68 @@ export function MobileNav({ user, dashboardHref }: MobileNavProps) {
     }
   }, [isOpen]);
 
-  // Handle Escape key and focus management
+  // Focus trap and keyboard navigation management
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) {
-        setIsOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-
     if (isOpen) {
+      // Store currently focused element before opening
+      lastActiveElementRef.current = document.activeElement as HTMLElement | null;
+
+      // Focus the close button or first interactive element inside drawer
+      const timer = setTimeout(() => {
+        closeButtonRef.current?.focus();
+      }, 50);
+
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setIsOpen(false);
+          lastActiveElementRef.current?.focus();
+          return;
+        }
+
+        if (e.key === "Tab" && drawerRef.current) {
+          const focusableElements = drawerRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          );
+
+          if (focusableElements.length === 0) return;
+
+          const firstElement = focusableElements[0];
+          const lastElement = focusableElements[focusableElements.length - 1];
+
+          if (e.shiftKey) {
+            // Shift + Tab
+            if (document.activeElement === firstElement) {
+              e.preventDefault();
+              lastElement.focus();
+            }
+          } else {
+            // Tab
+            if (document.activeElement === lastElement) {
+              e.preventDefault();
+              firstElement.focus();
+            }
+          }
+        }
+      };
+
       window.addEventListener("keydown", handleKeyDown);
+      return () => {
+        clearTimeout(timer);
+        window.removeEventListener("keydown", handleKeyDown);
+      };
+    } else {
+      // Restore focus to trigger button when closed
+      if (lastActiveElementRef.current) {
+        lastActiveElementRef.current.focus();
+      }
     }
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
   }, [isOpen]);
+
+  const handleClose = () => {
+    setIsOpen(false);
+    triggerRef.current?.focus();
+  };
 
   return (
     <div className="sm:hidden">
@@ -71,18 +119,15 @@ export function MobileNav({ user, dashboardHref }: MobileNavProps) {
         aria-expanded={isOpen}
         aria-controls="mobile-navigation-drawer"
         aria-label={isOpen ? "Close navigation menu" : "Open navigation menu"}
-        className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+        className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
       >
-        {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+        {isOpen ? <X className="h-6 w-6" aria-hidden="true" /> : <Menu className="h-6 w-6" aria-hidden="true" />}
       </button>
 
       {/* Backdrop */}
       {isOpen && (
         <div
-          onClick={() => {
-            setIsOpen(false);
-            triggerRef.current?.focus();
-          }}
+          onClick={handleClose}
           className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs transition-opacity"
           aria-hidden="true"
         />
@@ -90,6 +135,9 @@ export function MobileNav({ user, dashboardHref }: MobileNavProps) {
 
       {/* Slide-over Drawer Panel */}
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Mobile Navigation"
         className={`fixed inset-y-0 right-0 z-50 w-full max-w-xs bg-white shadow-2xl transition-transform duration-300 ease-in-out ${
           isOpen ? "translate-x-0" : "translate-x-full pointer-events-none"
         }`}
@@ -105,8 +153,8 @@ export function MobileNav({ user, dashboardHref }: MobileNavProps) {
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <Link
                 href="/"
-                onClick={() => setIsOpen(false)}
-                className="flex items-center gap-2.5"
+                onClick={handleClose}
+                className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
               >
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 font-bold text-white shadow-sm">
                   FB
@@ -121,15 +169,13 @@ export function MobileNav({ user, dashboardHref }: MobileNavProps) {
                 </div>
               </Link>
               <button
+                ref={closeButtonRef}
                 type="button"
-                onClick={() => {
-                  setIsOpen(false);
-                  triggerRef.current?.focus();
-                }}
+                onClick={handleClose}
                 aria-label="Close menu"
-                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
               >
-                <X className="h-5 w-5" />
+                <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
@@ -141,8 +187,8 @@ export function MobileNav({ user, dashboardHref }: MobileNavProps) {
                   <Link
                     key={link.href}
                     href={link.href}
-                    onClick={() => setIsOpen(false)}
-                    className={`flex min-h-[44px] items-center rounded-lg px-3 text-sm font-semibold transition ${
+                    onClick={handleClose}
+                    className={`flex min-h-[44px] items-center rounded-lg px-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
                       isActive
                         ? "bg-amber-50 text-amber-700"
                         : "text-slate-700 hover:bg-slate-50 hover:text-amber-600"
@@ -161,7 +207,7 @@ export function MobileNav({ user, dashboardHref }: MobileNavProps) {
               <div className="space-y-4">
                 <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
                   <div className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-100 text-amber-800">
-                    <UserIcon className="h-5 w-5" />
+                    <UserIcon className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-semibold text-slate-900">
@@ -175,19 +221,19 @@ export function MobileNav({ user, dashboardHref }: MobileNavProps) {
 
                 <Link
                   href={dashboardHref}
-                  onClick={() => setIsOpen(false)}
-                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 text-xs font-bold text-white shadow-sm hover:bg-amber-600 transition"
+                  onClick={handleClose}
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 text-xs font-bold text-white shadow-sm hover:bg-amber-600 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                 >
-                  <LayoutDashboard className="h-4 w-4" />
+                  <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
                   Go to Dashboard
                 </Link>
 
-                <form action={logoutAction} onSubmit={() => setIsOpen(false)}>
+                <form action={logoutAction} onSubmit={handleClose}>
                   <button
                     type="submit"
-                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                   >
-                    <LogOut className="h-4 w-4 text-slate-500" />
+                    <LogOut className="h-4 w-4 text-slate-500" aria-hidden="true" />
                     Sign Out
                   </button>
                 </form>
@@ -196,18 +242,18 @@ export function MobileNav({ user, dashboardHref }: MobileNavProps) {
               <div className="flex flex-col gap-3">
                 <Link
                   href="/auth/login"
-                  onClick={() => setIsOpen(false)}
-                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 transition"
+                  onClick={handleClose}
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                 >
-                  <LogIn className="h-4 w-4 text-slate-500" />
+                  <LogIn className="h-4 w-4 text-slate-500" aria-hidden="true" />
                   Sign In
                 </Link>
                 <Link
                   href="/auth/register"
-                  onClick={() => setIsOpen(false)}
-                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 text-xs font-bold text-white shadow-sm hover:bg-amber-600 transition"
+                  onClick={handleClose}
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 text-xs font-bold text-white shadow-sm hover:bg-amber-600 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                 >
-                  <UserPlus className="h-4 w-4" />
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
                   Get Started
                 </Link>
               </div>

@@ -91,7 +91,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-8 border-t pt-6 text-center text-xs text-slate-400">
+        <div className="mt-8 border-t pt-6 text-center text-xs text-slate-500">
           &copy; {new Date().getFullYear()} FunBees English. All rights reserved. Bangladesh payment verification enabled.
         </div>
       </div>

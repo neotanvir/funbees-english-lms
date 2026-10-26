@@ -3,6 +3,7 @@ import { Role } from "@prisma/client";
 import { requireUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/prisma";
 import { getLiveClassesForUser } from "@/lib/live-classes";
+import { getAnnouncementsForStudent } from "@/lib/announcements";
 import { DashboardHeader } from "@/components/dashboard-header";
 import {
   BookOpen,
@@ -13,6 +14,7 @@ import {
   CheckCircle,
   ExternalLink,
   Calendar,
+  Megaphone,
 } from "lucide-react";
 
 interface ParsedCertificate {
@@ -46,6 +48,7 @@ export default async function StudentDashboardPage() {
     nextLessonId: string;
   }> = [];
   let upcomingLiveClasses: Awaited<ReturnType<typeof getLiveClassesForUser>> = [];
+  let announcements: Awaited<ReturnType<typeof getAnnouncementsForStudent>> = [];
 
   try {
     const [
@@ -55,6 +58,7 @@ export default async function StudentDashboardPage() {
       certLogs,
       enrollments,
       liveClasses,
+      studentAnnouncements,
     ] = await Promise.all([
       prisma.enrollment.count({
         where: { userId: user.id, status: "ACTIVE" },
@@ -93,12 +97,14 @@ export default async function StudentDashboardPage() {
         orderBy: { enrolledAt: "desc" },
       }),
       getLiveClassesForUser(user),
+      getAnnouncementsForStudent(user.id),
     ]);
 
     activeEnrollmentCount = enrCount;
     completedLessonsCount = compCount;
     quizzesPassedCount = qCount;
     upcomingLiveClasses = liveClasses.slice(0, 4);
+    announcements = studentAnnouncements;
 
     // Parse certificates from audit logs
     certificates = certLogs
@@ -271,6 +277,60 @@ export default async function StudentDashboardPage() {
                         Enroll to Access
                       </Link>
                     )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Course Announcements Section */}
+        <section id="announcements" className="mt-8">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <Megaphone className="h-5 w-5 text-amber-600" />
+              Course Announcements
+              {announcements.length > 0 && (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                  {announcements.length}
+                </span>
+              )}
+            </h3>
+          </div>
+
+          {announcements.length === 0 ? (
+            <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center">
+              <Megaphone className="mx-auto h-8 w-8 text-slate-400" />
+              <p className="mt-2 text-xs text-slate-600">No course announcements from your instructors at this time.</p>
+              <p className="mt-0.5 text-[11px] text-slate-400">Class schedule updates, study resources, and notices from tutors will appear here.</p>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {announcements.map((ann) => (
+                <div
+                  key={ann.id}
+                  className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-2 transition hover:border-slate-300"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 border border-amber-200">
+                      {ann.course.title}
+                    </span>
+                    <span className="text-[11px] text-slate-500">
+                      {new Date(ann.createdAt).toLocaleDateString("en-GB", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </div>
+
+                  <h4 className="text-base font-bold text-slate-900">{ann.title}</h4>
+                  <p className="text-sm text-slate-700 whitespace-pre-line leading-relaxed">{ann.content}</p>
+
+                  <div className="pt-2 text-xs text-slate-500 border-t border-slate-100">
+                    Posted by <span className="font-semibold text-slate-800">{ann.instructor.name}</span>
                   </div>
                 </div>
               ))}

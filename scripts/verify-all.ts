@@ -48,6 +48,15 @@ const suites: SuiteConfig[] = [
       return m ? m[1] : "OK";
     },
   },
+  {
+    id: "announcements",
+    name: "Course Announcements",
+    command: "npm run test:announcements",
+    countExtractor: (out) => {
+      const m = out.match(/ANNOUNCEMENTS & NOTIFICATIONS SUITE:\s*(\d+\/\d+)/i);
+      return m ? m[1] : "OK";
+    },
+  },
   { id: "build", name: "Next.js Build", command: "npm run build" },
   { id: "smoke", name: "Smoke Test", command: "npm run smoke:test" },
 ];
@@ -102,6 +111,7 @@ async function main() {
     `phase3: ${results.phase3}`,
     `security: ${results.security}`,
     `learning: ${results.learning}`,
+    `announcements: ${results.announcements}`,
     `build: ${results.build}`,
     `smoke: ${results.smoke}`,
   ].join(", ");

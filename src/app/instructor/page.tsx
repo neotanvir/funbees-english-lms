@@ -3,6 +3,7 @@ import { Role } from "@prisma/client";
 import { requireUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/prisma";
 import { DashboardHeader } from "@/components/dashboard-header";
+import { AnnouncementForm } from "@/components/announcement-form";
 import {
   getInstructorRevenue,
   getInstructorLiveClassesCount,
@@ -268,6 +269,13 @@ export default async function InstructorDashboardPage() {
               ))}
             </div>
           )}
+        </section>
+
+        {/* Course Announcement Broadcaster */}
+        <section className="mt-8">
+          <AnnouncementForm
+            courses={authoredCourses.map((c) => ({ id: c.id, title: c.title }))}
+          />
         </section>
 
         {/* Authored Courses List with Moderation Feedback */}

@@ -220,3 +220,40 @@ Automated test suites, security scanners, and verifiers must **not** rely solely
 1. **Zero Data Leakage in Payload:** Confirm that the response body contains zero sensitive data (no database records, user identifiers, or financial numbers).
 2. **Redirect Navigation:** Confirm that the client navigates to `/auth/login` (by asserting on Next.js redirect metadata or evaluating client navigation in headless browser tests).
 
+
+### 6.8 Database Backup & Recovery Drill Procedure
+
+To safeguard user progress, course content, and financial audit logs against accidental loss, automated backup and rehearsed recovery tooling is provided in `scripts/backup-db.sh` and `scripts/restore-db.sh`.
+
+#### 1. Configuration & Security Constraints
+- Scripts source connection parameters from `DATABASE_URL` or individual `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` environment variables.
+- Strictly binds to `127.0.0.1` (never `localhost` to avoid TCP/Unix-socket and IPv6 resolution traps documented in §6.6).
+- Primary database overwrite protection: `scripts/restore-db.sh` refuses to execute against the active live database unless the explicit `--confirm-live-restore` flag is passed.
+
+#### 2. Taking an On-Demand or Scheduled Backup
+Run the backup script directly from the project root:
+```bash
+bash scripts/backup-db.sh
+```
+This performs a transactional `mysqldump`, compresses it to `backups/funbees_backup_${DB_NAME}_YYYYMMDD_HHMMSS.sql.gz`, checks archive integrity with `gzip -t`, and prunes backups older than 7 days.
+
+#### 3. Performing the Rehearsal Restore Drill on the Host
+To verify recovery readiness without disrupting the live application, perform a drill restore into a separate test/drill database:
+
+1. In cPanel MySQL Management, create an empty test database (e.g. `bytemart_funbees_drill`) and assign the existing database user privileges.
+2. Execute the full drill command string:
+```bash
+LATEST_BACKUP=$(ls -t backups/funbees_backup_*.sql.gz | head -n1) && bash scripts/restore-db.sh "$LATEST_BACKUP" bytemart_funbees_drill
+```
+3. The script will decompress the dump, restore the schema and data, and print a verified count of all core tables:
+```
+=======================================================
+  RESTORE RECOVERY VERIFICATION SUMMARY
+=======================================================
+  Users:       5
+  Courses:     3
+  Lessons:     76
+  Enrollments: 1
+=======================================================
+```
+4. Once verified, the drill database `bytemart_funbees_drill` can be safely dropped or retained for the next scheduled rehearsal.
