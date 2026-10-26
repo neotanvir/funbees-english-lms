@@ -9,6 +9,16 @@ const port = isSocket ? 3000 : (rawPort ? parseInt(rawPort, 10) : 3000);
 const hostname = process.env.HOSTNAME || (isSocket ? undefined : "0.0.0.0");
 const dev = process.env.NODE_ENV !== "production";
 
+// Under Phusion Passenger the app listens on an IPC socket, so it has no TCP
+// address of its own. Server Actions that call redirect() still need an absolute
+// origin, and with none configured Next falls back to http://0.0.0.0:3000 —
+// nothing listens there, so the redirect fails with ECONNREFUSED and the sign-in
+// flow logs "failed to get redirect response". Point Next at the public origin
+// the deployment already defines. Next reads this before any request is served.
+if (!process.env.__NEXT_PRIVATE_ORIGIN && process.env.NEXT_PUBLIC_SITE_URL) {
+  process.env.__NEXT_PRIVATE_ORIGIN = process.env.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, "");
+}
+
 const app = next({
   dev,
   ...(isSocket ? {} : { hostname, port }),
