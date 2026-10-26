@@ -467,7 +467,7 @@ const COURSES = [
 async function upsertUser({ email, name, role, headline, bio, passwordHash }) {
   const user = await prisma.user.upsert({
     where: { email },
-    update: { name, role, isActive: true },
+    update: { name, role, isActive: true, passwordHash },
     create: {
       email,
       name,

@@ -73,8 +73,7 @@ export async function requestPasswordReset(
     });
 
     if (!user || !user.isActive) {
-      // Dummy cryptographic computation to equalize response timing
-      createHash("sha256").update(randomBytes(32)).digest("hex");
+      // Uniform opaque response prevents account enumeration.
       return { success: true, message: GENERIC_FORGOT_PASSWORD_RESPONSE };
     }
 

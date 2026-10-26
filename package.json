@@ -14,6 +14,7 @@
     "test:phase3": "tsx scripts/test-phase3.ts",
     "test:security": "tsx scripts/test-security.ts",
     "verify:learning": "tsx scripts/verify-learning-features.ts",
+    "verify:all": "tsx scripts/verify-all.ts",
     "package:cpanel": "powershell -ExecutionPolicy Bypass -File scripts/package-cpanel.ps1",
     "smoke:test": "node scripts/test-server.js",
     "db:seed": "node prisma/seed.cjs",

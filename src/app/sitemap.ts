@@ -1,9 +1,12 @@
 import type { MetadataRoute } from "next";
 import { getPublishedCourses } from "@/lib/courses";
 import { getAllPosts } from "@/lib/blog";
+import { resolveRequestOrigin } from "@/lib/origin";
+
+export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://funbeesenglish.com";
+  const baseUrl = await resolveRequestOrigin();
 
   const staticRoutes: MetadataRoute.Sitemap = [
     "",
