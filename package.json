@@ -14,6 +14,7 @@
     "test:phase3": "tsx scripts/test-phase3.ts",
     "test:security": "tsx scripts/test-security.ts",
     "test:announcements": "tsx scripts/test-announcements.ts",
+    "test:bkash": "tsx scripts/test-bkash-integration.ts",
     "verify:learning": "tsx scripts/verify-learning-features.ts",
     "measure:perf": "tsx scripts/measure-perf.ts",
     "verify:all": "tsx scripts/verify-all.ts",

@@ -99,3 +99,8 @@ Each of these cost a cycle or caused a live defect. They are not theoretical.
   both land, password reset does not work in production.
 - Payments are entirely simulated — three adapters with no network calls. This
   is the launch blocker and it is deferred by the owner, not forgotten.
+- **Database backup, restore, and rollback rehearsal are proven live on staging.**
+  `scripts/backup-db.sh`, `scripts/restore-db.sh`, and `scripts/rehearse-rollback.sh`
+  exist and have been executed against live staging (verifying exact row counts:
+  5 users, 3 courses, 19 modules, 76 lessons, 1 enrollment). To rehearse recovery
+  on the host at any time: `bash scripts/rehearse-rollback.sh`.

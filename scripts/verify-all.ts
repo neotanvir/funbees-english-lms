@@ -57,6 +57,15 @@ const suites: SuiteConfig[] = [
       return m ? m[1] : "OK";
     },
   },
+  {
+    id: "bkash",
+    name: "bKash Integration",
+    command: "npm run test:bkash",
+    countExtractor: (out) => {
+      const m = out.match(/BKASH INTEGRATION REGRESSION SUITE:\s*(\d+\/\d+)/i);
+      return m ? m[1] : "OK";
+    },
+  },
   { id: "build", name: "Next.js Build", command: "npm run build" },
   { id: "smoke", name: "Smoke Test", command: "npm run smoke:test" },
 ];
@@ -112,6 +121,7 @@ async function main() {
     `security: ${results.security}`,
     `learning: ${results.learning}`,
     `announcements: ${results.announcements}`,
+    `bkash: ${results.bkash}`,
     `build: ${results.build}`,
     `smoke: ${results.smoke}`,
   ].join(", ");
