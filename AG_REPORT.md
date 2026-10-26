@@ -797,3 +797,83 @@ All security requirements have been implemented rigorously with defense-in-depth
 ### Final Review Verdict
 
 **VERDICT: APPROVED**
+
+
+---
+
+## ZCode Review — Order 005: Origin Dynamic Resolution & Operational Hardening (Commit d00e337)
+
+**Reviewer:** ZCode (Senior Code Reviewer & Security Architect)  
+**Target Commit:** `d00e337` (`chore: Order 005 hardening - origin resolution, seed password sync, verify-all harness`)  
+**Repository:** FunBees English LMS (`D:\Projects\FunBees English LMS`)  
+**Verdict:** **`APPROVED`**
+
+---
+
+### Executive Summary
+
+An adversarial and architectural audit was performed on commit `d00e337`, covering:
+1. **P0:** Simplification of anti-enumeration logic in `src/lib/auth/password-reset.ts`.
+2. **P1:** Request-time dynamic origin resolution in `src/lib/origin.ts`, `src/app/sitemap.ts`, and `src/app/robots.ts`.
+3. **P2:** Re-seed credential synchronization in `prisma/seed.cjs`.
+4. **P3:** Unified master verification test harness in `scripts/verify-all.ts` and `package.json`.
+
+All implementations conform to production standards, eliminate subtle deployment and staging failure modes, and uphold architectural rigor.
+
+---
+
+### Detailed Findings & Code Audit
+
+#### 1. P0: Anti-Enumeration Refinement (`src/lib/auth/password-reset.ts:75-78`)
+* **Status:** **PASS**
+* **Analysis:**
+  - Removed the synthetic single-round SHA-256 hash calculation on invalid user lookup.
+  - The uniform opaque response (`GENERIC_FORGOT_PASSWORD_RESPONSE`) is preserved without branching leaks.
+  - Rate limiting (5 requests per 15 minutes by IP and target email) and input validation remain firmly in place to protect against high-volume automated probing.
+
+#### 2. P1: Dynamic Request-Time Origin Resolution (`src/lib/origin.ts`, `sitemap.ts`, `robots.ts`)
+* **Status:** **PASS**
+* **Analysis:**
+  - `resolveRequestOrigin()` in `src/lib/origin.ts`:
+    - Safely reads `x-forwarded-host` or `host` from `next/headers`.
+    - Correctly parses `x-forwarded-proto` (supporting comma-separated reverse-proxy chains).
+    - Sets `http` strictly for `localhost`/`127.0.0.1`, defaulting to `https` for public domain names.
+    - Falls back cleanly to `NEXT_PUBLIC_SITE_URL` or `SITE_URL` with trailing slashes stripped.
+    - Enforces a fail-loud policy: throws a fatal error if neither incoming request headers nor environment variables provide a valid origin, avoiding silent fallbacks to arbitrary default domains.
+  - `src/app/sitemap.ts` and `src/app/robots.ts`:
+    - Explicitly set `export const dynamic = "force-dynamic";`.
+    - Dynamically invoke `await resolveRequestOrigin()` at request time.
+    - Prevents build-phase baking of developer workstations or CI/CD hostnames into production XML sitemaps and `robots.txt` directives.
+
+#### 3. P2: Seed Credential Synchronization (`prisma/seed.cjs:470`)
+* **Status:** **PASS**
+* **Analysis:**
+  - `upsertUser` update clause now explicitly includes `passwordHash`:
+    ```cjs
+    update: { name, role, isActive: true, passwordHash }
+    ```
+  - When `prisma/seed.cjs` is re-run, generated credentials written to `.seed-credentials` are guaranteed to match the stored database password hash, eliminating credential desynchronization bugs during local testing or staging re-initialization.
+
+#### 4. P3: Unified Master Verification Suite (`scripts/verify-all.ts` & `package.json`)
+* **Status:** **PASS**
+* **Analysis:**
+  - `scripts/verify-all.ts` orchestrates 10 distinct quality and security suites:
+    1. ESLint (`npm run lint`)
+    2. TypeScript compilation (`npx tsc --noEmit`)
+    3. Auth & RBAC unit tests (`npm run test:auth`)
+    4. Phase 1 master suite (`npm run test:phase1`)
+    5. Phase 2 learning features (`npm run test:phase2`)
+    6. Phase 3 admin operations (`npm run test:phase3`)
+    7. Security regression suite (`npm run test:security`)
+    8. E2E learning verification (`npm run verify:learning`)
+    9. Next.js production build (`npm run build`)
+    10. Standalone HTTP smoke test (`npm run smoke:test`)
+  - Captures exact test metrics via regex extractors, reports elapsed durations per step, and aggregates results in a unified status banner.
+  - Enforces strict zero-failure tolerance: any non-zero exit code halts the pipeline with exit code 1.
+  - `npm run verify:all` is properly registered under `"scripts"` in `package.json`.
+
+---
+
+### Final Review Verdict
+
+**`VERDICT: APPROVED`**
