@@ -257,3 +257,51 @@ LATEST_BACKUP=$(ls -t backups/funbees_backup_*.sql.gz | head -n1) && bash script
 =======================================================
 ```
 4. Once verified, the drill database `bytemart_funbees_drill` can be safely dropped or retained for the next scheduled rehearsal.
+
+### 6.9 Rollback Rehearsal & Emergency Rollback Procedures
+
+A rollback procedure that has never been executed in practice is only a hypothesis. This section defines the exact, rehearsed procedures for both database and application recovery.
+
+#### 1. Database Rollback Drill (Non-Destructive Rehearsal)
+To verify database recovery end-to-end without touching live data, run the automated drill script:
+```bash
+bash scripts/rehearse-rollback.sh
+```
+This automated rehearsal:
+1. Generates a fresh transactional database dump into `backups/`.
+2. Creates an ephemeral scratch database (`${DB_NAME}_drill`).
+3. Restores the dump into the scratch database via `scripts/restore-db.sh`.
+4. Asserts non-zero row counts for `User`, `Course`, `Module`, `Lesson`, and `Enrollment`.
+5. Verifies known core records (`admin@funbees.test` / `admin@funbeesenglish.com` and `spoken-english-fluency-accelerator`).
+6. Cleans up by dropping the scratch database upon successful verification.
+7. Refuses to execute if the target database name matches the live database.
+
+#### 2. Emergency Application Rollback on cPanel Host
+During each deployment, the release script uploads a timestamped deployment archive (e.g. `cpanel-deploy-YYYYMMDD_HHMMSS.zip`) to `/home/bytemart/` or `/home/bytemart/funbees-lms/`. Additionally, previous standalone build outputs remain in the rollback history.
+
+To roll the application back to the previous known-good deployment:
+
+```bash
+# 1. Navigate to application root
+cd /home/bytemart/funbees-lms
+
+# 2. Identify and restore previous standalone bundle or unpack previous zip
+# If using backup directory:
+if [ -d ".next.prev" ]; then
+  rm -rf .next
+  mv .next.prev .next
+fi
+
+# Alternatively, restore from previous deployment archive:
+PREV_ARCHIVE=$(ls -t ../cpanel-deploy-*.zip 2>/dev/null | sed -n '2p')
+if [ -n "$PREV_ARCHIVE" ]; then
+  unzip -qo "$PREV_ARCHIVE" -d /home/bytemart/funbees-lms/
+fi
+
+# 3. Touch restart file to trigger Phusion Passenger reload
+mkdir -p tmp && touch tmp/restart.txt
+
+# 4. Confirm application recovery
+curl -sI http://127.0.0.1:3000/api/health | grep -E "HTTP/|status"
+```
+The health endpoint should return `HTTP/1.1 200 OK` with JSON `{"status":"ok", ...}` within 5 seconds of restart.

@@ -15,6 +15,7 @@
     "test:security": "tsx scripts/test-security.ts",
     "test:announcements": "tsx scripts/test-announcements.ts",
     "verify:learning": "tsx scripts/verify-learning-features.ts",
+    "measure:perf": "tsx scripts/measure-perf.ts",
     "verify:all": "tsx scripts/verify-all.ts",
     "package:cpanel": "powershell -ExecutionPolicy Bypass -File scripts/package-cpanel.ps1",
     "smoke:test": "node scripts/test-server.js",

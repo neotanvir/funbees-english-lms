@@ -15,6 +15,43 @@ interface LearningPlayerClientProps {
   initialDiscussions: DiscussionQuestionItem[];
 }
 
+function parseVideoSource(videoRef?: string | null, provider?: string | null) {
+  if (!videoRef) return null;
+  const trimmed = videoRef.trim();
+
+  // YouTube match: query param v=, short youtu.be/, embed/, or standalone 11-char ID
+  const ytMatch =
+    trimmed.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/))([a-zA-Z0-9_-]{11})/) ||
+    (trimmed.length === 11 && /^[a-zA-Z0-9_-]{11}$/.test(trimmed) ? [null, trimmed] : null);
+
+  if (ytMatch) {
+    const videoId = ytMatch[1];
+    return {
+      type: "youtube" as const,
+      videoId,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1`,
+    };
+  }
+
+  // Direct video file
+  if (trimmed.match(/\.(mp4|webm|ogg|mov)(\?|$)/i) || provider === "DIRECT") {
+    return {
+      type: "html5" as const,
+      src: trimmed,
+    };
+  }
+
+  // Fallback iframe for secure external embed providers
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    return {
+      type: "iframe" as const,
+      src: trimmed,
+    };
+  }
+
+  return null;
+}
+
 export default function LearningPlayerClient({
   data,
   initialDiscussions,
@@ -25,6 +62,8 @@ export default function LearningPlayerClient({
   const [discussions, setDiscussions] = useState<DiscussionQuestionItem[]>(initialDiscussions);
   const [replyInputOpen, setReplyInputOpen] = useState<Record<string, boolean>>({});
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const videoSource = parseVideoSource(data.lesson.videoRef, data.lesson.videoProvider);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -142,37 +181,37 @@ export default function LearningPlayerClient({
       {/* Main Learning Stage */}
       <div className="flex-1 space-y-6">
         {/* Video Player Box */}
-        <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 shadow-xl flex items-center justify-center group">
-          {data.lesson.videoRef ? (
-            <div className="relative w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950">
-              {/* Simulated Safe Player Harness */}
-              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
-                <div className="w-20 h-20 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/40 flex items-center justify-center mb-4 shadow-lg group-hover:scale-105 transition-transform">
-                  <svg className="w-10 h-10 fill-current ml-1" viewBox="0 0 24 24">
-                    <path d="M8 5v14l11-7z" />
-                  </svg>
-                </div>
-                <h3 className="text-xl font-bold text-white mb-2">{data.lesson.title}</h3>
-                <p className="text-sm text-slate-400 max-w-md mb-4">
-                  Interactive English Training Player &bull; {Math.round(data.lesson.durationSec / 60)} Minutes &bull; High Definition Audio-Visual Drill
-                </p>
-                <div className="flex items-center gap-2 bg-slate-800/80 backdrop-blur px-3 py-1.5 rounded-full text-xs text-amber-300 border border-slate-700">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-                  <span>Verified Safe Media Container (Adaptive Bitrate)</span>
-                </div>
-              </div>
-
-              {/* Progress Scrub Bar Mock */}
-              <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-slate-800">
-                <div
-                  className="h-full bg-amber-500 transition-all duration-300"
-                  style={{ width: isCompleted ? "100%" : "35%" }}
-                />
-              </div>
-            </div>
+        <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 shadow-xl flex items-center justify-center">
+          {videoSource ? (
+            videoSource.type === "youtube" ? (
+              <iframe
+                src={videoSource.embedUrl}
+                title={data.lesson.title}
+                className="w-full h-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+              />
+            ) : videoSource.type === "html5" ? (
+              <video
+                controls
+                src={videoSource.src}
+                className="w-full h-full object-contain"
+                preload="metadata"
+              >
+                Your browser does not support the video tag.
+              </video>
+            ) : (
+              <iframe
+                src={videoSource.src}
+                title={data.lesson.title}
+                className="w-full h-full border-0"
+                allowFullScreen
+              />
+            )
           ) : (
             <div className="text-center p-8 text-slate-400">
-              <p>No video stream linked for this lesson.</p>
+              <p className="text-sm">No video stream linked for this lesson.</p>
             </div>
           )}
         </div>

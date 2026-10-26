@@ -74,6 +74,17 @@ Each of these cost a cycle or caused a live defect. They are not theoretical.
   answer 200 before the redirect resolves. Assert on content.
 - **A deploy replaces `.next` and `public/` only.** Anything else removed from
   the repository lingers on the host.
+- **Metadata routes pre-render statically unless `force-dynamic`.** Next.js App Router
+  metadata routes (`src/app/sitemap.ts`, `src/app/robots.ts`) pre-render at build time
+  unless `export const dynamic = "force-dynamic"` is exported; otherwise build runner
+  hostnames (e.g. `localhost:3000`) get baked into production files. Resolve origins
+  at request time via `await headers()`.
+- **PowerShell command chaining.** Use `;` instead of `&&` in Windows PowerShell
+  sessions; `&&` syntax fails on legacy PowerShell versions.
+- **Node.js 24 ESLint heap limit.** Next.js 15 `next lint` on Node 24 can exhaust
+  the default V8 heap; `package.json` lint script allocates `--max-old-space-size=4096`.
+- **Windows host disk space.** Next.js build runs accumulate artifacts in `.next/cache`
+  and `$env:TEMP`; subagent IPC requires free disk space to write task files.
 
 ---
 
