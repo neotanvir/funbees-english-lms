@@ -63,3 +63,7 @@ public/version.json
 
 # Seed-generated staging credentials (never commit)
 .seed-credentials
+
+# TLS certificates (Aiven CA and friends) must never be committed.
+*.pem
+*.crt
