@@ -67,3 +67,7 @@ public/version.json
 # TLS certificates (Aiven CA and friends) must never be committed.
 *.pem
 *.crt
+
+# The Aiven CA certificate is a public certificate, not a secret, and Vercel
+# needs it in the deployment to verify the database TLS connection.
+!prisma/aiven-ca.pem

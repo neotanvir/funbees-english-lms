@@ -85,6 +85,16 @@ Each of these cost a cycle or caused a live defect. They are not theoretical.
   the default V8 heap; `package.json` lint script allocates `--max-old-space-size=4096`.
 - **Windows host disk space.** Next.js build runs accumulate artifacts in `.next/cache`
   and `$env:TEMP`; subagent IPC requires free disk space to write task files.
+- **Prisma resolves `sslcert` relative to `schema.prisma`, not the working
+  directory.** A CA file sitting in the project root is simply not found, and
+  the error is the misleading `Can't reach database server` rather than
+  anything about certificates. Keep the CA next to the schema and pass the bare
+  filename: `?sslaccept=strict&sslcert=aiven-ca.pem`. Without the right cert
+  the failure is `P1011 ... terminated in a root certificate which is not
+  trusted`. Never "fix" this by disabling verification.
+- **Aiven's free tier powers off an idle service.** No published threshold, and
+  a notice arrives first, but a demo nobody has opened for a while can be
+  asleep when a client finally clicks the link. Keep real traffic on it.
 
 ---
 
@@ -94,9 +104,15 @@ Each of these cost a cycle or caused a live defect. They are not theoretical.
   `*.cpanel.site` URL; browsers get a "428 Technical Domain" interstitial.
 - The staging database password was rotated on 2026-10-26 and `DATABASE_URL`
   points at `127.0.0.1`.
-- **Pending for staging, applied by the owner only:** the
-  `add_password_reset_token` migration and a `npm run db:seed` re-run. Until
-  both land, password reset does not work in production.
+- **Pending for the cPanel staging host only:** the `add_password_reset_token`
+  migration and a `npm run db:seed` re-run. Until both land there, password
+  reset does not work on that host. **Both are already applied on Aiven.**
+- **The demo is moving to Vercel.** Database: Aiven free MySQL 8.4,
+  DigitalOcean `blr`, service `funbees-demo` in project `tanvir-66d3`. Both
+  migrations are applied and the seed has been run and read back
+  independently: 24 tables, 5 users, 3 courses, 19 modules, 76 lessons,
+  1 enrollment. Credentials live in `.env.aiven` (git-ignored) with the CA at
+  `prisma/aiven-ca.pem`. See `order-010`.
 - Payments are entirely simulated — three adapters with no network calls. This
   is the launch blocker and it is deferred by the owner, not forgotten.
 - **Database backup, restore, and rollback rehearsal are proven live on staging.**

@@ -7,3 +7,5 @@
 
 # PowerShell scripts run on Windows only.
 *.ps1 text eol=crlf
+# Certificates must keep LF endings; CRLF can break strict PEM parsers.
+*.pem text eol=lf
