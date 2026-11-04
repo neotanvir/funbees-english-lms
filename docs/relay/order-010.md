@@ -31,6 +31,15 @@ fallback until the Vercel demo is proven. Both must keep working.
 
 ## P0 — The build must produce a correct Prisma Client on Vercel
 
+> **Already done — do not redo it.** The first Vercel build failed on exactly
+> this, so I changed `build` to `prisma generate && next build` to unblock the
+> deploy. What is left for you is the *explanation* in
+> `docs/deployment-vercel.md`, below. Note the real cause while you write it:
+> it is not only the dependency cache. Vercel's npm does not run install
+> scripts at all (`npm warn install-scripts ... not yet covered by
+> allowScripts`), so `@prisma/client`'s `postinstall` never fires — not even on
+> a first build with an empty cache.
+
 Vercel caches dependencies between builds. When the cache is reused,
 `postinstall` does not re-run, and the generated Prisma Client goes stale
 against a changed schema. The failure is silent at build time and a runtime
