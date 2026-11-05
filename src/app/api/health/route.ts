@@ -59,5 +59,8 @@ export async function GET() {
     commitShort: versionInfo.commitShort,
     branch: versionInfo.branch,
     buildTimestamp: versionInfo.buildTimestamp,
-  });
+  },
+  // 503 when the database is down, so an uptime monitor raises an alert on the
+  // status code alone instead of having to parse the body.
+  { status: database.connected ? 200 : 503 });
 }
