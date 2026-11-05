@@ -7,9 +7,37 @@ rehearsed. The pause after it was correct and I asked for it.
 
 ## What changed
 
-The owner is moving this app off the cPanel host. It will live on **Vercel**
-(Hobby) as a **portfolio demo shown to prospective clients**, with MySQL on a
-separate managed service (Aiven free tier is the current candidate).
+The owner moved this app off the cPanel host. It now lives on **Vercel** (Hobby,
+function region Mumbai) as a **portfolio demo shown to prospective clients**:
+https://funbees-english-lms.vercel.app
+
+**It is already deployed and working.** Verified from outside: `/api/health`
+reports the database connected, and all six seeded module titles of the
+spoken-english course render from the database rather than from the demo
+fallback. Do not redo that. This order is about making it fit for its purpose.
+
+## State as of 2026-11-05 — read this before anything below
+
+- **Database: MySQL on the owner's cPanel host**, not Aiven. Aiven's free tier
+  powered the service off and its hostname vanished from DNS, so it was dropped.
+  `prisma/aiven-ca.pem`, the `sslcert` resolver in `src/lib/prisma.ts` and
+  `outputFileTracingIncludes` in `next.config.ts` are leftovers from that. They
+  are harmless; leave them unless removing them is trivially safe, and say so
+  in the report either way.
+- **The connection string has no TLS parameter.** The host certificate is
+  self-signed (`CN=MariaDB Server`) and fails hostname verification against an
+  IP. The owner has accepted this for seed-only demo data. Do not "fix" it by
+  adding `sslaccept=accept_invalid_certs`; that is a decision for the owner, not
+  a tidy-up.
+- **The build already runs `prisma generate`** (`build` is `prisma generate &&
+  next build`). Vercel's npm does not run install scripts at all, so
+  `@prisma/client`'s `postinstall` never fires, with or without a cache.
+- **`/api/health` returns 503 when the database is down** and reports a
+  redacted error. Keep that behaviour.
+- **`src/lib/courses.ts` falls back to demo courses on any error**, with the
+  same slugs as the seed. A populated catalogue proves nothing. Prove the
+  database by counting modules: 6 for spoken-english, 2 means fallback.
+- `NEXT_PUBLIC_DEMO_MODE=true` is already set in Vercel. It does nothing yet.
 
 Two reasons, both earned rather than theoretical:
 
@@ -50,12 +78,16 @@ error on the first query.
 
 ## P1 — A connection string that survives serverless
 
-Each serverless instance opens its own database connection. A small managed
-MySQL exhausts its pool quickly under even light use, and the symptom is an
-intermittent 500 that does not reproduce locally.
+Each serverless instance opens its own database connection, and a shared cPanel
+MySQL account caps connections per user far lower than a managed service does.
+Under even light use the symptom is an intermittent 500 that does not reproduce
+locally.
 
-- Document the exact `DATABASE_URL` shape for this deployment, including the
-  pooling parameters and the TLS parameters a managed MySQL requires.
+- Document the exact `DATABASE_URL` shape for this deployment, including a
+  `connection_limit` suited to serverless, and why. The current value in Vercel
+  carries no pooling parameter at all; recommend one and say what to change.
+  Do not paste the real URL anywhere; it lives in the owner's git-ignored
+  `.env.cpanel-demo`.
 - Update `.env.example` to show it. Keep the local-development form too, clearly
   labelled, so a developer does not copy production settings onto a laptop.
 - If a change in `src/lib` is needed so a single Prisma Client is reused rather
@@ -99,6 +131,10 @@ Written for someone who has not read this conversation:
 
 ## What you must not do
 
+- **Do not touch the cPanel host.** No SSH, no `scripts/deploy-cpanel.sh`, no
+  database changes. It sits next to a live shop and its process limit has already
+  wedged it once. If you need the demo database reset, write the command; the
+  owner or Claude runs it.
 - **Do not create accounts** — not Vercel, not Aiven, not any service. The owner
   does that. Write what credentials you need; never go and get them.
 - **Do not deploy.** Unchanged, and it now covers Vercel too.
