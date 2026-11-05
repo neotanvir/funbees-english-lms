@@ -107,12 +107,24 @@ Each of these cost a cycle or caused a live defect. They are not theoretical.
 - **Pending for the cPanel staging host only:** the `add_password_reset_token`
   migration and a `npm run db:seed` re-run. Until both land there, password
   reset does not work on that host. **Both are already applied on Aiven.**
-- **The demo is moving to Vercel.** Database: Aiven free MySQL 8.4,
-  DigitalOcean `blr`, service `funbees-demo` in project `tanvir-66d3`. Both
-  migrations are applied and the seed has been run and read back
-  independently: 24 tables, 5 users, 3 courses, 19 modules, 76 lessons,
-  1 enrollment. Credentials live in `.env.aiven` (git-ignored) with the CA at
-  `prisma/aiven-ca.pem`. See `order-010`.
+- **The demo lives on Vercel** (https://funbees-english-lms.vercel.app, Hobby,
+  function region Mumbai `bom1`). Its database is **MySQL on the owner's cPanel
+  host** — database and user both `bytemart_funbees_stg`, reached at
+  `103.161.46.28:3306` through cPanel Remote MySQL (host `%`, because Vercel's IPs
+  are not fixed). Both migrations are applied and the seed read back independently:
+  24 tables, 5 users, 3 courses, 19 modules, 76 lessons, 1 enrollment. Credentials
+  live in `.env.cpanel-demo` (git-ignored). The cPanel *Node app* is gone — only
+  that MySQL database remains on the host. See `order-010`.
+- **Aiven was tried first and abandoned.** Its free MySQL powered itself off when
+  idle and its hostname vanished from DNS. The `prisma/aiven-ca.pem`,
+  `sslcert` resolver in `src/lib/prisma.ts` and `outputFileTracingIncludes` in
+  `next.config.ts` date from that and are now unused but harmless.
+- **The cPanel host's MySQL certificate is self-signed** (`CN=MariaDB Server`), so
+  verified TLS from Prisma fails with a hostname mismatch. The demo connects with
+  no TLS parameter; accepted by the owner because the data is seed data only.
+- **`/api/health` is the truth about the demo**: it returns 503 when the database is
+  unreachable. `src/lib/courses.ts` falls back to demo courses on any error, so a
+  populated catalogue proves nothing — count modules (6 for spoken-english, not 2).
 - Payments are entirely simulated — three adapters with no network calls. This
   is the launch blocker and it is deferred by the owner, not forgotten.
 - **Database backup, restore, and rollback rehearsal are proven live on staging.**
